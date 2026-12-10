@@ -7,6 +7,7 @@ import { enginesRouter } from './routes/engines.js';
 import { eventsRouter } from './routes/events.js';
 import { studioRouter } from './routes/studio.js';
 import { authMiddleware } from './middleware/auth.js';
+import { nexusAdapterRouter } from './routes/nexus-adapter.js';
 
 export async function buildApp() {
   const app = Fastify({ logger: false });
@@ -16,11 +17,21 @@ export async function buildApp() {
 
   app.addHook('onRequest', authMiddleware);
 
+  // Exact health path required by the NEXUS Engine Adapter contract.
+  app.get('/health', async () => ({
+    status: 'ok',
+    version: '0.1.0',
+    service: 'zula-api',
+    uptime: Math.floor(process.uptime()),
+    checked_at: new Date().toISOString(),
+  }));
+
   await app.register(healthRouter, { prefix: '/health' });
   await app.register(jobsRouter, { prefix: '/api/v1/jobs' });
   await app.register(enginesRouter, { prefix: '/api/v1/engines' });
   await app.register(eventsRouter, { prefix: '/api/v1/events' });
   await app.register(studioRouter, { prefix: '/api/v1/studio' });
+  await app.register(nexusAdapterRouter);
 
   return app;
 }
