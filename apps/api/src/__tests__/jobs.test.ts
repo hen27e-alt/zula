@@ -1,7 +1,39 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import type { Job } from '@zula/contracts';
+
+// Mock store before importing app
+vi.mock('../db/store.js', () => {
+  const store = new Map<string, Job>();
+  return {
+    createJob: (req: { engine: Job['engine']; input: Record<string, unknown> }): Job => {
+      const now = new Date().toISOString();
+      const job: Job = {
+        id: `test-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        engine: req.engine,
+        status: 'pending',
+        input: req.input,
+        created_at: now,
+        updated_at: now,
+      };
+      store.set(job.id, job);
+      return job;
+    },
+    getJob: (id: string) => store.get(id) ?? null,
+    listJobs: () => ({ jobs: Array.from(store.values()), total: store.size }),
+    deleteJob: (id: string) => store.delete(id),
+    updateJobStatus: (id: string, status: Job['status']) => {
+      const job = store.get(id);
+      if (!job) return null;
+      const updated = { ...job, status, updated_at: new Date().toISOString() };
+      store.set(id, updated);
+      return updated;
+    },
+    closeDb: () => {},
+  };
+});
+
 import { buildApp } from '../app.js';
 import type { FastifyInstance } from 'fastify';
-import type { Job } from '@zula/contracts';
 
 let app: FastifyInstance;
 
@@ -15,7 +47,7 @@ afterAll(async () => {
 });
 
 describe('Jobs CRUD', () => {
-  it('GET /api/v1/jobs returns empty list initially', async () => {
+  it('GET /api/v1/jobs returns list', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/v1/jobs' });
     expect(res.statusCode).toBe(200);
     const body = res.json<{ jobs: Job[]; total: number }>();
@@ -56,15 +88,12 @@ describe('Jobs CRUD', () => {
 
   it('DELETE /api/v1/jobs/:id deletes a job', async () => {
     const createRes = await app.inject({
-      method: 'POST',
-      url: '/api/v1/jobs',
+      method: 'POST', url: '/api/v1/jobs',
       payload: { engine: 'voice', input: { text: 'שלום עולם' } },
     });
     const job = createRes.json<Job>();
-
     const delRes = await app.inject({ method: 'DELETE', url: `/api/v1/jobs/${job.id}` });
     expect(delRes.statusCode).toBe(204);
-
     const getRes = await app.inject({ method: 'GET', url: `/api/v1/jobs/${job.id}` });
     expect(getRes.statusCode).toBe(404);
   });
