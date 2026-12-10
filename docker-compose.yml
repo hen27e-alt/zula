@@ -1,0 +1,136 @@
+version: '3.9'
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4100:4100"
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=4100
+      - ZULA_DB_PATH=/data/zula.db
+      - ZULA_API_TOKEN=${ZULA_API_TOKEN}
+      - STORY_ENGINE_URL=http://story-engine:8000
+      - IMAGE_ENGINE_URL=http://image-engine:8001
+      - VIDEO_ENGINE_URL=http://video-engine:8002
+      - VOICE_ENGINE_URL=http://voice-engine:8003
+      - LIPSYNC_ENGINE_URL=http://lipsync-engine:8004
+      - EDITING_ENGINE_URL=http://editing-engine:8005
+      - QUALITY_ENGINE_URL=http://quality-engine:8006
+    volumes:
+      - api-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - ZULA_DB_PATH=/data/zula.db
+      - ZULA_API_TOKEN=${ZULA_API_TOKEN}
+    volumes:
+      - api-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  story-engine:
+    build:
+      context: engines/story-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - STORY_ENGINE_PORT=8000
+      - STORY_ENGINE_HOST=0.0.0.0
+
+  image-engine:
+    build:
+      context: engines/image-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      - IMAGE_ENGINE_PORT=8001
+      - ENGINE_HOST=0.0.0.0
+
+  video-engine:
+    build:
+      context: engines/video-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8002:8002"
+    environment:
+      - VIDEO_ENGINE_PORT=8002
+      - ENGINE_HOST=0.0.0.0
+
+  voice-engine:
+    build:
+      context: engines/voice-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8003:8003"
+    environment:
+      - VOICE_ENGINE_PORT=8003
+      - ENGINE_HOST=0.0.0.0
+
+  lipsync-engine:
+    build:
+      context: engines/lipsync-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8004:8004"
+    environment:
+      - LIPSYNC_ENGINE_PORT=8004
+      - ENGINE_HOST=0.0.0.0
+
+  editing-engine:
+    build:
+      context: engines/editing-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8005:8005"
+    environment:
+      - EDITING_ENGINE_PORT=8005
+      - ENGINE_HOST=0.0.0.0
+
+  quality-engine:
+    build:
+      context: engines/quality-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8006:8006"
+    environment:
+      - QUALITY_ENGINE_PORT=8006
+      - ENGINE_HOST=0.0.0.0
+
+volumes:
+  redis-data:
+  api-data:

@@ -1,4 +1,27 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+
+vi.mock('../db/store.js', () => {
+  const store = new Map<string, unknown>();
+  return {
+    createJob: vi.fn((data: Record<string, unknown>) => {
+      const job = { id: `test-${Date.now()}`, status: 'pending', ...data, createdAt: new Date().toISOString() };
+      store.set(job.id as string, job);
+      return job;
+    }),
+    getJob: vi.fn((id: string) => store.get(id) ?? null),
+    listJobs: vi.fn(() => [...store.values()]),
+    updateJobStatus: vi.fn((id: string, status: string, result?: unknown) => {
+      const job = store.get(id) as Record<string, unknown> | undefined;
+      if (!job) return null;
+      const updated = { ...job, status, ...(result !== undefined ? { result } : {}), updatedAt: new Date().toISOString() };
+      store.set(id, updated);
+      return updated;
+    }),
+    deleteJob: vi.fn((id: string) => store.delete(id)),
+    closeDb: vi.fn(),
+  };
+});
+
 import { buildApp } from '../app.js';
 import type { FastifyInstance } from 'fastify';
 
