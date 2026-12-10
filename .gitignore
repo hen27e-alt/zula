@@ -32,3 +32,12 @@ logs/
 # Data
 data/
 *.db
+
+# Generated media and runtime outputs
+comfy_outputs/
+outputs/
+*.mp4
+*.webm
+*.mov
+*.wav
+*.mp3
