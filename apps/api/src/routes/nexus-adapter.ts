@@ -17,7 +17,9 @@ const TASK_BY_JOB_TYPE: Record<string, string> = {
 function toNexusStatus(job: Job): 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' {
   if (job.status === 'pending') return 'queued';
   if (job.status === 'done') return 'completed';
-  return job.status;
+  if (job.status === 'failed') return 'failed';
+  if (job.status === 'cancelled') return 'cancelled';
+  return 'running';
 }
 
 export async function nexusAdapterRouter(app: FastifyInstance): Promise<void> {
