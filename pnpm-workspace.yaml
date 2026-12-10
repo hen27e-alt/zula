@@ -3,5 +3,3 @@ packages:
   - packages/*
   - engines/*
 
-ignoredBuiltDependencies:
-  - better-sqlite3
