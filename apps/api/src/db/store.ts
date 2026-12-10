@@ -1,4 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 import type {
   Job, CreateJobRequest,
@@ -8,13 +10,15 @@ import type {
   StudioAsset,
 } from '@zula/contracts';
 
-const DB_PATH = process.env['ZULA_DB_PATH'] ?? ':memory:';
+const DB_PATH = process.env['ZULA_DB_PATH'] ?? './data/zula.db';
 
 let _db: DatabaseSync | null = null;
 
 function db(): DatabaseSync {
   if (!_db) {
+    if (DB_PATH !== ':memory:') mkdirSync(dirname(resolve(DB_PATH)), { recursive: true });
     _db = new DatabaseSync(DB_PATH);
+    _db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     _db.exec(`
       CREATE TABLE IF NOT EXISTS jobs (
         id TEXT PRIMARY KEY,
@@ -129,7 +133,7 @@ export function updateJobStatus(
 ): Job | null {
   const now = new Date().toISOString();
   db().prepare(
-    `UPDATE jobs SET status=?, output=?, error=?, updated_at=? WHERE id=?`
+    `UPDATE jobs SET status=?, output=COALESCE(?, output), error=COALESCE(?, error), updated_at=? WHERE id=?`
   ).run(status, output ? JSON.stringify(output) : null, error ?? null, now, id);
   return getJob(id);
 }
