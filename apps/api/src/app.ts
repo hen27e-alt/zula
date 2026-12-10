@@ -1,0 +1,22 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
+import { healthRouter } from './routes/health.js';
+import { jobsRouter } from './routes/jobs.js';
+import { enginesRouter } from './routes/engines.js';
+import { authMiddleware } from './middleware/auth.js';
+
+export async function buildApp() {
+  const app = Fastify({ logger: false });
+
+  await app.register(cors, { origin: false });
+  await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
+
+  app.addHook('onRequest', authMiddleware);
+
+  await app.register(healthRouter, { prefix: '/health' });
+  await app.register(jobsRouter, { prefix: '/api/v1/jobs' });
+  await app.register(enginesRouter, { prefix: '/api/v1/engines' });
+
+  return app;
+}

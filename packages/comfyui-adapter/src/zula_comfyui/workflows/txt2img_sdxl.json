@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "id": "txt2img_sdxl",
+    "task": "text_to_image",
+    "engine": "image",
+    "title": "Text to image, high quality (Juggernaut XL)",
+    "output": "image",
+    "quality": "high",
+    "models": [["checkpoints", "juggernautXL_ragnarokBy.safetensors"]]
+  },
+  "_params": {
+    "prompt":   {"node": "2", "input": "text", "type": "string"},
+    "negative": {"node": "3", "input": "text", "type": "string"},
+    "width":    {"node": "4", "input": "width", "type": "int", "min": 512, "max": 1536, "step": 8},
+    "height":   {"node": "4", "input": "height", "type": "int", "min": 512, "max": 1536, "step": 8},
+    "batch":    {"node": "4", "input": "batch_size", "type": "int", "min": 1, "max": 4},
+    "seed":     {"node": "5", "input": "seed", "type": "seed"},
+    "steps":    {"node": "5", "input": "steps", "type": "int", "min": 1, "max": 60},
+    "cfg":      {"node": "5", "input": "cfg", "type": "float", "min": 1, "max": 12},
+    "prefix":   {"node": "7", "input": "filename_prefix", "type": "string"}
+  },
+  "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "juggernautXL_ragnarokBy.safetensors"}},
+  "2": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": "a lighthouse on a rocky coast at sunset, cinematic photo"}},
+  "3": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": "blurry, lowres, deformed, watermark, text"}},
+  "4": {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+  "5": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0], "seed": 42, "steps": 30, "cfg": 4.5, "sampler_name": "dpmpp_2m_sde", "scheduler": "karras", "denoise": 1.0}},
+  "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+  "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "zula/sdxl"}}
+}

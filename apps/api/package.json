@@ -10,10 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fastify/cors": "^9.0.0",
+    "@fastify/cors": "^10.1.0",
     "@fastify/rate-limit": "^10.0.0",
-    "@zula/contracts": "workspace:*",
     "@zula/config": "workspace:*",
+    "@zula/contracts": "workspace:*",
     "@zula/observability": "workspace:*",
     "fastify": "^5.0.0",
     "uuid": "^10.0.0"
