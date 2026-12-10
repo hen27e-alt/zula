@@ -1,102 +1,72 @@
-# ZULA — API Contracts
+# ZOULA — API Contracts
+
+## Internal API
 
 Base URL: `http://127.0.0.1:4100`
 
-All endpoints except `/health` require:
+All routes except `/health` require a valid local UI origin or Bearer service token.
+
+### Jobs
+
+- `GET /api/v1/jobs` — list jobs.
+- `POST /api/v1/jobs` — validate, persist and enqueue a job; returns 202.
+- `GET /api/v1/jobs/:id` — read job and output.
+- `PATCH /api/v1/jobs/:id/status` — authenticated worker callback.
+- `DELETE /api/v1/jobs/:id` — deletes completed/failed jobs; pending jobs are removed from the queue first; running jobs return 409.
+
+A job request uses `{ engine, input, priority? }`. Job statuses are `pending | running | done | failed | cancelled`.
+
+### Engines
+
+- `GET /api/v1/engines`
+- `GET /api/v1/engines/status`
+- `GET /api/v1/engines/:id/capabilities`
+- `GET /api/v1/engines/:id/health`
+
+Placeholder engines report degraded and expose no supported features.
+
+## NEXUS Engine Adapter v1.0
+
+Base URL: `http://127.0.0.1:4100`
+
+Every request includes:
 ```
-Authorization: Bearer <ZULA_API_SECRET>
-```
-
----
-
-## Health
-
-### GET /health
-No auth required.
-
-**Response 200:**
-```json
-{
-  "status": "ok",
-  "version": "0.1.0",
-  "service": "zula-api",
-  "uptime": 123,
-  "checked_at": "2026-12-10T12:00:00.000Z"
-}
-```
-
----
-
-## Engines
-
-### GET /api/v1/engines
-Returns list of engine IDs.
-
-**Response 200:**
-```json
-{ "engines": ["story","image","video","voice","lipsync","editing","quality"] }
+Authorization: Bearer <NEXUS_ENGINE_SECRET_ZOULA>
+X-Nexus-API-Version: 1.0
+X-Nexus-Request-Id: <uuid>
 ```
 
-### GET /api/v1/engines/:id/capabilities
+Endpoints:
 
-**Response 200:**
-```json
-{
-  "engine": "story",
-  "version": "0.1.0",
-  "features": ["generate-script","outline","dialogue","scene-breakdown"],
-  "languages": ["he","en"]
-}
-```
+- `GET /health` — public health response.
+- `GET /capabilities` — `{ engineId: "zoula", version, capabilities: [...] }`.
+- `POST /jobs` — accepts `{ jobType, nexusJobId, payload }`, returns 202 `{ engineJobId, status: "queued" }`.
+- `GET /jobs/:id` — returns `engineJobId`, `status`, `progress`, `progressMessage`, `resultRef`, `errorCode`, `errorMessage`.
+- `GET /jobs/:id/result` — returns the persisted output after completion.
+- `DELETE /jobs/:id` — cancels queued jobs; running jobs return 409.
 
-**Response 404:** `{ "error": "Engine not found" }`
+Supported job types:
+- `creative.story`
+- `creative.scene`
+- `creative.character`
+- `creative.dialogue`
 
----
+Capability availability is discovered from the story engine provider configuration. A capability may be listed but marked unsupported when no provider key is configured.
 
-## Jobs
+## Story engine
 
-### GET /api/v1/jobs
-**Response 200:**
-```json
-{ "jobs": [...], "total": 3 }
-```
+- `GET /health`
+- `GET /v1/capabilities`
+- `POST /v1/generations`
 
-### POST /api/v1/jobs
-**Body:**
-```json
-{
-  "engine": "story",
-  "input": { "brief": "סיפור על מלך שאיבד את ממלכתו" },
-  "priority": "normal"
-}
-```
+Generation tasks: `story | scene | character | dialogue`. Requests include `brief`, optional `language`, `genre`, `tone` and `context`. Successful responses include both `content` and `text` for compatibility.
 
-**Response 202:**
-```json
-{
-  "id": "uuid",
-  "engine": "story",
-  "status": "pending",
-  "input": { "brief": "..." },
-  "created_at": "...",
-  "updated_at": "..."
-}
-```
+## Image/video engine protocol
 
-### GET /api/v1/jobs/:id
-**Response 200:** Job object  
-**Response 404:** `{ "error": "Job not found" }`
+- `GET /health`
+- `GET /capabilities`
+- `POST /process`
+- `GET /jobs/:id`
+- `GET /jobs/:id/result`
 
-### DELETE /api/v1/jobs/:id
-**Response 204:** No content  
-**Response 404:** `{ "error": "Job not found" }`
-
----
-
-## Engine Statuses
-
-| API status | UI label | Color |
-|-----------|---------|-------|
-| ok | פעיל | green |
-| degraded | מופחת | yellow |
-| down | מנותק | red |
+Image/video jobs are asynchronous. The worker polls status and downloads the result only after ComfyUI reports completion.
