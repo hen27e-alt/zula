@@ -51,6 +51,13 @@ services:
       - ZULA_API_URL=http://api:4100
       - ZULA_API_SECRET=${ZULA_API_SECRET:?Set ZULA_API_SECRET in .env}
       - ZULA_DB_PATH=/data/zula.db
+      - STORY_ENGINE_URL=http://story-engine:8000
+      - IMAGE_ENGINE_URL=http://image-engine:8001
+      - VIDEO_ENGINE_URL=http://video-engine:8002
+      - VOICE_ENGINE_URL=http://voice-engine:8003
+      - LIPSYNC_ENGINE_URL=http://lipsync-engine:8004
+      - EDITING_ENGINE_URL=http://editing-engine:8005
+      - QUALITY_ENGINE_URL=http://quality-engine:8006
     volumes:
       - api-data:/data
     depends_on:
