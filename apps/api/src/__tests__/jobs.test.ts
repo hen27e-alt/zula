@@ -35,6 +35,7 @@ vi.mock('../db/store.js', () => {
 vi.mock('../queue.js', () => ({
   enqueueJob: vi.fn(async () => {}),
   cancelQueuedJob: vi.fn(async () => true),
+  closeQueue: vi.fn(async () => {}),
 }));
 
 import { buildApp } from '../app.js';
