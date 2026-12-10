@@ -23,6 +23,11 @@ function toNexusStatus(job: Job): 'queued' | 'running' | 'completed' | 'failed' 
 }
 
 export async function nexusAdapterRouter(app: FastifyInstance): Promise<void> {
+  app.addHook('preHandler', async (req, reply) => {
+    if (req.headers['x-nexus-api-version'] !== '1.0') {
+      return reply.code(400).send({ error: 'UNSUPPORTED_API_VERSION', message: 'X-Nexus-API-Version 1.0 is required.' });
+    }
+  });
   app.get('/capabilities', async () => {
     const storyUrl = process.env['STORY_ENGINE_URL'] ?? 'http://127.0.0.1:8000';
     let availability: Record<string, boolean> = {};
