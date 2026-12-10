@@ -22,6 +22,7 @@ vi.mock('../db/store.js', () => ({
     return job;
   },
   getJob: (id: string) => mocks.store.get(id) ?? null,
+  closeDb: vi.fn(),
   updateJobStatus: (id: string, status: string, output?: Record<string, unknown>, error?: string) => {
     const job = mocks.store.get(id);
     if (!job) return null;
