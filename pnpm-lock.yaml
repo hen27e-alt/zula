@@ -40,7 +40,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
-        version: 22.20.8
+        version: 22.20.7
       '@types/uuid':
         specifier: ^10.0.0
         version: 10.0.0
@@ -52,7 +52,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   apps/web:
     dependencies:
@@ -77,16 +77,16 @@ importers:
         version: 18.3.7(@types/react@18.3.32)
       '@vitejs/plugin-react':
         specifier: ^4.3.0
-        version: 4.7.0(vite@5.4.21(@types/node@22.20.8))
+        version: 4.7.0(vite@5.4.21(@types/node@22.20.7))
       typescript:
         specifier: ^5.5.0
         version: 5.9.3
       vite:
         specifier: ^5.4.0
-        version: 5.4.21(@types/node@22.20.8)
+        version: 5.4.21(@types/node@22.20.7)
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   apps/worker:
     dependencies:
@@ -108,7 +108,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
-        version: 22.20.8
+        version: 22.20.7
       tsx:
         specifier: ^4.19.0
         version: 4.23.15
@@ -117,7 +117,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   engines/editing-engine:
     dependencies:
@@ -130,7 +130,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
-        version: 22.20.8
+        version: 22.20.7
       tsx:
         specifier: ^4.19.0
         version: 4.23.15
@@ -139,7 +139,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   engines/image-engine:
     dependencies:
@@ -152,7 +152,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
-        version: 22.20.8
+        version: 22.20.7
       tsx:
         specifier: ^4.19.0
         version: 4.23.15
@@ -161,7 +161,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   engines/lipsync-engine:
     dependencies:
@@ -174,7 +174,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
-        version: 22.20.8
+        version: 22.20.7
       tsx:
         specifier: ^4.19.0
         version: 4.23.15
@@ -183,7 +183,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   engines/quality-engine:
     dependencies:
@@ -196,7 +196,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
-        version: 22.20.8
+        version: 22.20.7
       tsx:
         specifier: ^4.19.0
         version: 4.23.15
@@ -205,7 +205,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   engines/video-engine:
     dependencies:
@@ -218,7 +218,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
-        version: 22.20.8
+        version: 22.20.7
       tsx:
         specifier: ^4.19.0
         version: 4.23.15
@@ -227,7 +227,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   engines/voice-engine:
     dependencies:
@@ -240,7 +240,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
-        version: 22.20.8
+        version: 22.20.7
       tsx:
         specifier: ^4.19.0
         version: 4.23.15
@@ -249,13 +249,13 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   packages/config:
     devDependencies:
       '@types/node':
-        specifier: ^22.20.8
-        version: 22.20.8
+        specifier: ^22.20.7
+        version: 22.20.7
       typescript:
         specifier: ^5.5.0
         version: 5.9.3
@@ -267,7 +267,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.0.0
-        version: 2.1.9(@types/node@22.20.8)
+        version: 2.1.9(@types/node@22.20.7)
 
   packages/observability:
     dependencies:
@@ -277,7 +277,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
-        version: 22.20.8
+        version: 22.20.7
       typescript:
         specifier: ^5.5.0
         version: 5.9.3
@@ -884,8 +884,8 @@ packages:
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
 
-  '@types/babel__generator@7.27.1':
-    resolution: {integrity: sha512-KQmpJ5FrfariHVkTg8oN3AGmEaJLXXLLHain6TMy2Y6P+Lak/Kjro0TZUsclHnNYxZVr9d96aPVJ4dj6nTQh2g==}
+  '@types/babel__generator@7.27.0':
+    resolution: {integrity: sha512-ufFd2Xi92OAVPYsy+P4n7/U7e68fex0+Ee8gSG9KX7eo084CWiQ4sdxktvdl0bOPupXtVJPY19zk6EwWqUQ8lg==}
 
   '@types/babel__template@7.4.4':
     resolution: {integrity: sha512-h/NUaSyG5EyxBIp8YRxo4RMe2/qQgvyowRwVMzhYhBCONbW8PUsg4lkFMrhgZhUe5z3L3MiLDuvyJ/CaPa2A8A==}
@@ -899,8 +899,8 @@ packages:
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
-  '@types/node@22.20.8':
-    resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
+  '@types/node@22.20.7':
+    resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
 
   '@types/prop-types@15.7.15':
     resolution: {integrity: sha512-F6bEyamV9jKGAFBEmlQnesRPGOQqS2+Uwi0Em15xenOxHaf2hv6L8YCVn3rPdPJOiJfPiCnLIRyvwVaqMY3MIw==}
@@ -1902,11 +1902,11 @@ snapshots:
     dependencies:
       '@babel/parser': 7.29.18
       '@babel/types': 7.29.18
-      '@types/babel__generator': 7.27.1
+      '@types/babel__generator': 7.27.0
       '@types/babel__template': 7.4.4
       '@types/babel__traverse': 7.28.0
 
-  '@types/babel__generator@7.27.1':
+  '@types/babel__generator@7.27.0':
     dependencies:
       '@babel/types': 7.29.18
 
@@ -1921,11 +1921,11 @@ snapshots:
 
   '@types/better-sqlite3@9.6.0':
     dependencies:
-      '@types/node': 22.20.8
+      '@types/node': 22.20.7
 
   '@types/estree@1.0.11': {}
 
-  '@types/node@22.20.8':
+  '@types/node@22.20.7':
     dependencies:
       undici-types: 6.21.0
 
@@ -1942,7 +1942,7 @@ snapshots:
 
   '@types/uuid@10.0.0': {}
 
-  '@vitejs/plugin-react@4.7.0(vite@5.4.21(@types/node@22.20.8))':
+  '@vitejs/plugin-react@4.7.0(vite@5.4.21(@types/node@22.20.7))':
     dependencies:
       '@babel/core': 7.29.17
       '@babel/plugin-transform-react-jsx-self': 7.29.7(@babel/core@7.29.17)
@@ -1950,7 +1950,7 @@ snapshots:
       '@rolldown/pluginutils': 1.0.0-beta.27
       '@types/babel__core': 7.20.5
       react-refresh: 0.17.0
-      vite: 5.4.21(@types/node@22.20.8)
+      vite: 5.4.21(@types/node@22.20.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -1961,13 +1961,13 @@ snapshots:
       chai: 5.3.3
       tinyrainbow: 1.2.0
 
-  '@vitest/mocker@2.1.9(vite@5.4.21(@types/node@22.20.8))':
+  '@vitest/mocker@2.1.9(vite@5.4.21(@types/node@22.20.7))':
     dependencies:
       '@vitest/spy': 2.1.9
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 5.4.21(@types/node@22.20.8)
+      vite: 5.4.21(@types/node@22.20.7)
 
   '@vitest/pretty-format@2.1.9':
     dependencies:
@@ -2471,13 +2471,13 @@ snapshots:
 
   uuid@10.0.0: {}
 
-  vite-node@2.1.9(@types/node@22.20.8):
+  vite-node@2.1.9(@types/node@22.20.7):
     dependencies:
       cac: 6.7.14
       debug: 4.4.3
       es-module-lexer: 1.7.0
       pathe: 1.1.2
-      vite: 5.4.21(@types/node@22.20.8)
+      vite: 5.4.21(@types/node@22.20.7)
     transitivePeerDependencies:
       - '@types/node'
       - less
@@ -2489,19 +2489,19 @@ snapshots:
       - supports-color
       - terser
 
-  vite@5.4.21(@types/node@22.20.8):
+  vite@5.4.21(@types/node@22.20.7):
     dependencies:
       esbuild: 0.21.5
       postcss: 8.5.34
       rollup: 4.70.2
     optionalDependencies:
-      '@types/node': 22.20.8
+      '@types/node': 22.20.7
       fsevents: 2.3.3
 
-  vitest@2.1.9(@types/node@22.20.8):
+  vitest@2.1.9(@types/node@22.20.7):
     dependencies:
       '@vitest/expect': 2.1.9
-      '@vitest/mocker': 2.1.9(vite@5.4.21(@types/node@22.20.8))
+      '@vitest/mocker': 2.1.9(vite@5.4.21(@types/node@22.20.7))
       '@vitest/pretty-format': 2.1.9
       '@vitest/runner': 2.1.9
       '@vitest/snapshot': 2.1.9
@@ -2517,11 +2517,11 @@ snapshots:
       tinyexec: 0.3.2
       tinypool: 1.1.1
       tinyrainbow: 1.2.0
-      vite: 5.4.21(@types/node@22.20.8)
-      vite-node: 2.1.9(@types/node@22.20.8)
+      vite: 5.4.21(@types/node@22.20.7)
+      vite-node: 2.1.9(@types/node@22.20.7)
       why-is-node-running: 2.3.0
     optionalDependencies:
-      '@types/node': 22.20.8
+      '@types/node': 22.20.7
     transitivePeerDependencies:
       - less
       - lightningcss
