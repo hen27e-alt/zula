@@ -75,10 +75,14 @@ def process(req: ProcessRequest):
         raise HTTPException(400, "Engine id mismatch")
     values = dict(req.input)
     task = values.pop("task", "text_to_video")
-    params = values.pop("params", {})
     images = values.pop("images", {})
     quality = values.pop("quality", None)
     context = values.pop("context", {})
+    params = values.pop("params", None)
+    if params is None:
+        params = values
+    elif values:
+        params = {**values, **params}
     if not isinstance(task, str) or not isinstance(params, dict) or not isinstance(images, dict):
         raise HTTPException(400, "task, params and images have invalid types")
     try:
