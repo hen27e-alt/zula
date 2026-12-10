@@ -72,9 +72,10 @@ The NEXUS registry entry is prepared as `planned` / `unconfigured`. It must not 
 
 ## Verification
 
-- Existing foundation TypeScript build/test and Python story-engine tests had passed before this hardening work.
-- The hardening branch has added API adapter tests, updated engine status tests, and CI is being rerun after the latest worker/Compose changes.
-- A successful TypeScript build alone is not proof of Docker image build, live Redis operation, provider connectivity, ComfyUI workflow execution, or NEXUS end-to-end operation.
+- GitHub Actions run `48620485013` completed successfully on commit `8ecbac8ed1b3b34bbd25ca651810fca0d53d9a57`.
+- The successful run includes pnpm frozen install, workspace build and tests, Python story-engine tests, image/video wrapper tests, Docker Compose validation, and builds for all Compose service images.
+- pnpm is pinned to `10.34.9`; the workspace enforces a 24-hour minimum package release age, with a documented exception for the data-only `electron-to-chromium` package.
+- CI success does not prove live Redis operation, provider connectivity, ComfyUI workflow execution on the target GPU, or a NEXUS end-to-end job round-trip.
 
 ## Release boundary
 
