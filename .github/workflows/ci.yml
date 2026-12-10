@@ -62,3 +62,5 @@ jobs:
       - run: pytest tests/ -v
         env:
           PYTHONPATH: src
+        env:
+          PYTHONPATH: src
