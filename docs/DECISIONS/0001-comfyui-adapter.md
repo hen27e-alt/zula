@@ -1,12 +1,12 @@
 # 0001: Local image and video generation through a ComfyUI adapter
 
-- Status: proposed
+- Status: accepted and implemented
 - Date: 2026-12-10
 - Scope: `packages/comfyui-adapter` (new). No existing file changes.
 
 ## Context
 
-ZULA's image and video engines (`engines/image-engine`, `engines/video-engine`) are stubs.
+ZULA's image and video engines (`engines/image-engine`, `engines/video-engine`) use the adapter as their execution backend.
 The development PC already runs a portable ComfyUI (0.18.2) on an RTX 3060 (12 GB) with models
 for text-to-image (SD 1.5, SDXL), image editing (Qwen Image Edit 2509) and video (Wan 2.1 / 2.2).
 The foundation spec asks for local generation where it fits, to keep API costs down, and for ComfyUI
@@ -14,7 +14,7 @@ to sit behind an adapter so the core is not tied to one provider.
 
 ## Decision
 
-Add a Python package, `zula_comfyui`, that the image and video engines import. It:
+The Python package `zula_comfyui` is implemented and imported by the image and video FastAPI services. It:
 
 1. Ships workflow templates (ComfyUI API graphs) with a declared contract: task, engine, quality,
    required models, and typed parameters with ranges. Callers never edit graphs.
@@ -51,7 +51,7 @@ when some workflows cannot run instead of failing at generation time.
 
 ## Consequences
 
-- The image and video engines can be built as thin FastAPI services over this adapter.
+- The image and video engines are thin FastAPI services over this adapter. Their worker integration submits jobs, polls status and collects artifacts asynchronously.
 - New workflows are added as JSON files plus a `_params` contract, without code changes.
 - Generation runs one job at a time on one GPU. Video jobs take minutes, so the worker must treat
   them as long-running background jobs.
