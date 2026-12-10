@@ -1,0 +1,28 @@
+{
+  "_meta": {
+    "id": "txt2img_sd15",
+    "task": "text_to_image",
+    "engine": "image",
+    "title": "Text to image, fast draft (Realistic Vision 6 Hyper)",
+    "output": "image",
+    "quality": "draft",
+    "models": [["checkpoints", "realisticVisionV60B1_v51HyperVAE.safetensors"]]
+  },
+  "_params": {
+    "prompt":   {"node": "2", "input": "text", "type": "string"},
+    "negative": {"node": "3", "input": "text", "type": "string"},
+    "width":    {"node": "4", "input": "width", "type": "int", "min": 256, "max": 1024, "step": 8},
+    "height":   {"node": "4", "input": "height", "type": "int", "min": 256, "max": 1024, "step": 8},
+    "batch":    {"node": "4", "input": "batch_size", "type": "int", "min": 1, "max": 8},
+    "seed":     {"node": "5", "input": "seed", "type": "seed"},
+    "steps":    {"node": "5", "input": "steps", "type": "int", "min": 1, "max": 30},
+    "prefix":   {"node": "7", "input": "filename_prefix", "type": "string"}
+  },
+  "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "realisticVisionV60B1_v51HyperVAE.safetensors"}},
+  "2": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": "a cozy cabin in a snowy forest at dusk, warm light in the windows, photo"}},
+  "3": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": "blurry, lowres, deformed"}},
+  "4": {"class_type": "EmptyLatentImage", "inputs": {"width": 512, "height": 512, "batch_size": 1}},
+  "5": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0], "seed": 42, "steps": 6, "cfg": 1.8, "sampler_name": "dpmpp_sde", "scheduler": "karras", "denoise": 1.0}},
+  "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+  "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "zula/sd15"}}
+}
