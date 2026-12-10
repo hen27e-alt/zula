@@ -23,7 +23,10 @@ async function notifyApi(jobId: string, status: string, result?: unknown) {
   try {
     await fetch(`${API_URL}/api/v1/jobs/${jobId}/status`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(process.env['ZULA_API_SECRET'] ? { Authorization: `Bearer ${process.env['ZULA_API_SECRET']}` } : {}),
+      },
       body: JSON.stringify({ status, ...(result !== undefined ? { result } : {}) }),
       signal: AbortSignal.timeout(3000),
     });
@@ -32,20 +35,55 @@ async function notifyApi(jobId: string, status: string, result?: unknown) {
   }
 }
 
+async function requestEngine(url: string, path: string, init?: RequestInit): Promise<Response> {
+  return fetch(`${url}${path}`, { ...init, signal: AbortSignal.timeout(60_000) });
+}
+
 async function dispatchEngine(engine: EngineId, input: Record<string, unknown>): Promise<Record<string, unknown>> {
   const url = ENGINE_URLS[engine];
   if (!url) throw new Error(`No URL configured for engine: ${engine}`);
-  const res = await fetch(`${url}/process`, {
+
+  if (engine === 'story') {
+    const res = await requestEngine(url, '/v1/generations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task: input['task'] ?? 'story', ...input }),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Story engine returned ${res.status}: ${text.slice(0, 200)}`);
+    }
+    return res.json() as Promise<Record<string, unknown>>;
+  }
+
+  const res = await requestEngine(url, '/process', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ engine, input }),
-    signal: AbortSignal.timeout(60_000),
   });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(`Engine ${engine} returned ${res.status}: ${text.slice(0, 200)}`);
   }
-  return res.json() as Promise<Record<string, unknown>>;
+  const submitted = await res.json() as { id?: string; job_id?: string; status?: string };
+  const engineJobId = submitted.id ?? submitted.job_id;
+  if (!engineJobId) throw new Error(`Engine ${engine} did not return a job id`);
+
+  // ComfyUI-backed jobs are asynchronous and can take several minutes.
+  const deadline = Date.now() + 60 * 60 * 1000;
+  while (Date.now() < deadline) {
+    const statusRes = await requestEngine(url, `/jobs/${encodeURIComponent(engineJobId)}`);
+    if (!statusRes.ok) throw new Error(`Engine ${engine} status check failed: HTTP ${statusRes.status}`);
+    const status = await statusRes.json() as { status: string; error?: string };
+    if (status.status === 'failed') throw new Error(status.error ?? `Engine ${engine} job failed`);
+    if (status.status === 'done') {
+      const resultRes = await requestEngine(url, `/jobs/${encodeURIComponent(engineJobId)}/result`);
+      if (!resultRes.ok) throw new Error(`Engine ${engine} result download failed: HTTP ${resultRes.status}`);
+      return resultRes.json() as Promise<Record<string, unknown>>;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  throw new Error(`Engine ${engine} job timed out after 60 minutes`);
 }
 
 const worker = new Worker(
@@ -66,7 +104,7 @@ const worker = new Worker(
       throw err;
     }
   },
-  { connection, concurrency: 4 }
+  { connection, concurrency: 1 }
 );
 
 worker.on('completed', (job) => console.log(`[worker] job ${job.id} completed`));
