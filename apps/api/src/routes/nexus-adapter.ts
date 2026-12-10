@@ -23,16 +23,31 @@ function toNexusStatus(job: Job): 'queued' | 'running' | 'completed' | 'failed' 
 }
 
 export async function nexusAdapterRouter(app: FastifyInstance): Promise<void> {
-  app.get('/capabilities', async () => ({
-    engineId: 'zoula',
-    version: '0.1.0',
-    capabilities: [
-      { id: 'creative.story', displayName: 'Story Development', supported: true, description: 'Generate a complete story in Hebrew or English.' },
-      { id: 'creative.scene', displayName: 'Dramatic Scene Writing', supported: true, description: 'Write a playable scene with action and dialogue.' },
-      { id: 'creative.character', displayName: 'Character Development', supported: true, description: 'Develop layered characters, motivations and voice.' },
-      { id: 'creative.dialogue', displayName: 'Dialogue Writing', supported: true, description: 'Write natural dialogue that advances the story.' },
-    ],
-  }));
+  app.get('/capabilities', async () => {
+    const storyUrl = process.env['STORY_ENGINE_URL'] ?? 'http://127.0.0.1:8000';
+    let availability: Record<string, boolean> = {};
+    try {
+      const response = await fetch(`${storyUrl}/v1/capabilities`, { signal: AbortSignal.timeout(3000) });
+      if (response.ok) {
+        const body = await response.json() as { capabilities?: Record<string, { available?: boolean }> };
+        availability = Object.fromEntries(
+          Object.entries(body.capabilities ?? {}).map(([id, value]) => [id, value.available === true])
+        );
+      }
+    } catch {
+      // Keep all creative capabilities unavailable when the story provider cannot be reached.
+    }
+    return {
+      engineId: 'zoula',
+      version: '0.1.0',
+      capabilities: [
+        { id: 'creative.story', displayName: 'Story Development', supported: availability['creative.story'] === true, description: 'Generate a complete story in Hebrew or English.' },
+        { id: 'creative.scene', displayName: 'Dramatic Scene Writing', supported: availability['creative.scene'] === true, description: 'Write a playable scene with action and dialogue.' },
+        { id: 'creative.character', displayName: 'Character Development', supported: availability['creative.character'] === true, description: 'Develop layered characters, motivations and voice.' },
+        { id: 'creative.dialogue', displayName: 'Dialogue Writing', supported: availability['creative.dialogue'] === true, description: 'Write natural dialogue that advances the story.' },
+      ],
+    };
+  });
 
   app.post<{ Body: { jobType: string; nexusJobId: string; payload: Record<string, unknown> } }>(
     '/jobs',
@@ -69,7 +84,7 @@ export async function nexusAdapterRouter(app: FastifyInstance): Promise<void> {
       status,
       progress: status === 'completed' || status === 'failed' || status === 'cancelled' ? 100 : status === 'running' ? 50 : 0,
       progressMessage: status === 'queued' ? 'Waiting for a ZOULA worker' : status === 'running' ? 'Generating creative content' : null,
-      resultRef: status === 'completed' ? `zula://jobs/${job.id}` : null,
+      resultRef: status === 'completed' ? `/jobs/${job.id}/result` : null,
       errorCode: status === 'failed' ? 'GENERATION_FAILED' : null,
       errorMessage: status === 'failed' ? (job.error ?? 'Generation failed') : null,
     };
