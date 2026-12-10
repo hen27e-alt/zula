@@ -25,7 +25,9 @@ services:
       - API_HOST=0.0.0.0
       - API_PORT=4100
       - ZULA_DB_PATH=/data/zula.db
-      - ZULA_API_TOKEN=${ZULA_API_TOKEN}
+      - ZULA_API_SECRET=${ZULA_API_SECRET:?Set ZULA_API_SECRET in .env}
+      - NEXUS_ENGINE_SECRET_ZOULA=${NEXUS_ENGINE_SECRET_ZOULA:-}
+      - ZULA_UI_ORIGINS=http://localhost:5200,http://127.0.0.1:5200
       - STORY_ENGINE_URL=http://story-engine:8000
       - IMAGE_ENGINE_URL=http://image-engine:8001
       - VIDEO_ENGINE_URL=http://video-engine:8002
@@ -46,8 +48,10 @@ services:
     restart: unless-stopped
     environment:
       - REDIS_URL=redis://redis:6379
+      - ZULA_API_URL=http://api:4100
+      - ZULA_API_SECRET=${ZULA_API_SECRET:?Set ZULA_API_SECRET in .env}
       - ZULA_DB_PATH=/data/zula.db
-      - ZULA_API_TOKEN=${ZULA_API_TOKEN}
+      - ZULA_API_SECRET=${ZULA_API_SECRET:?Set ZULA_API_SECRET in .env}
     volumes:
       - api-data:/data
     depends_on:
@@ -56,41 +60,58 @@ services:
 
   story-engine:
     build:
-      context: engines/story-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: engines/story-engine/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:8000:8000"
     environment:
       - STORY_ENGINE_PORT=8000
       - STORY_ENGINE_HOST=0.0.0.0
+      - ZOULA_PROVIDER=${ZOULA_PROVIDER:-openai}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
 
   image-engine:
     build:
-      context: engines/image-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: engines/image-engine/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:8001:8001"
     environment:
       - IMAGE_ENGINE_PORT=8001
       - ENGINE_HOST=0.0.0.0
+      - COMFY_URL=${COMFY_URL:-http://host.docker.internal:8188}
+      - ZULA_INPUT_DIR=/data/inputs
+      - ZULA_COMFY_OUTPUT_DIR=/data/outputs/image
+    volumes:
+      - api-data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   video-engine:
     build:
-      context: engines/video-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: engines/video-engine/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:8002:8002"
     environment:
       - VIDEO_ENGINE_PORT=8002
       - ENGINE_HOST=0.0.0.0
+      - COMFY_URL=${COMFY_URL:-http://host.docker.internal:8188}
+      - ZULA_INPUT_DIR=/data/inputs
+      - ZULA_COMFY_OUTPUT_DIR=/data/outputs/video
+    volumes:
+      - api-data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   voice-engine:
     build:
-      context: engines/voice-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: engines/voice-engine/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:8003:8003"
@@ -100,8 +121,8 @@ services:
 
   lipsync-engine:
     build:
-      context: engines/lipsync-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: engines/lipsync-engine/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:8004:8004"
@@ -111,8 +132,8 @@ services:
 
   editing-engine:
     build:
-      context: engines/editing-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: engines/editing-engine/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:8005:8005"
@@ -122,14 +143,24 @@ services:
 
   quality-engine:
     build:
-      context: engines/quality-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: engines/quality-engine/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:8006:8006"
     environment:
       - QUALITY_ENGINE_PORT=8006
       - ENGINE_HOST=0.0.0.0
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5200:80"
+    depends_on:
+      - api
 
 volumes:
   redis-data:
