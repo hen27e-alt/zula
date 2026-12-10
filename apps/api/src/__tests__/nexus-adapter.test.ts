@@ -54,6 +54,7 @@ describe('NEXUS engine adapter contract', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/jobs',
+      headers: { 'x-nexus-api-version': '1.0' },
       payload: {
         jobType: 'creative.story',
         nexusJobId: 'nexus-job-01',
@@ -66,7 +67,7 @@ describe('NEXUS engine adapter contract', () => {
     expect(body.nexusJobId).toBe('nexus-job-01');
     expect(mocks.enqueueJob).toHaveBeenCalledTimes(1);
 
-    const status = await app.inject({ method: 'GET', url: `/jobs/${body.engineJobId}` });
+    const status = await app.inject({ method: 'GET', url: `/jobs/${body.engineJobId}`, headers: { 'x-nexus-api-version': '1.0' } });
     expect(status.statusCode).toBe(200);
     expect(status.json().status).toBe('queued');
   });
@@ -74,6 +75,7 @@ describe('NEXUS engine adapter contract', () => {
   it('rejects unsupported job types and malformed briefs', async () => {
     const unsupported = await app.inject({
       method: 'POST', url: '/jobs',
+      headers: { 'x-nexus-api-version': '1.0' },
       payload: { jobType: 'image.render', nexusJobId: 'nexus-2', payload: { brief: 'valid brief' } },
     });
     expect(unsupported.statusCode).toBe(400);
@@ -91,7 +93,7 @@ describe('NEXUS engine adapter contract', () => {
       payload: { jobType: 'creative.scene', nexusJobId: 'nexus-4', payload: { brief: 'סצנה בתחנת רכבת' } },
     });
     const id = created.json<{ engineJobId: string }>().engineJobId;
-    const cancelled = await app.inject({ method: 'DELETE', url: `/jobs/${id}` });
+    const cancelled = await app.inject({ method: 'DELETE', url: `/jobs/${id}`, headers: { 'x-nexus-api-version': '1.0' } });
     expect(cancelled.statusCode).toBe(200);
     const status = await app.inject({ method: 'GET', url: `/jobs/${id}` });
     expect(status.json().status).toBe('cancelled');
