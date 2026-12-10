@@ -118,7 +118,7 @@ const worker = new Worker(
 worker.on('completed', (job) => console.log(`[worker] job ${job.id} completed`));
 worker.on('failed', (job, err) => console.error(`[worker] job ${job?.id} failed:`, err.message));
 
-console.log(`[zula-worker] started queue=${QUEUE_NAME} redis=${REDIS_URL}`);
+console.log(`[zula-worker] started queue=${QUEUE_NAME} redis=${redis.hostname}:${redis.port || 6379}`);
 
 const shutdown = async () => {
   await worker.close();
