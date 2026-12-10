@@ -31,7 +31,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title=f"ZOULA {Image} Engine", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title=f"ZOULA {ENGINE_ID.title()} Engine", version="0.1.0", lifespan=lifespan)
 
 
 def adapter_or_raise() -> ComfyUIAdapter:
