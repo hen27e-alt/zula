@@ -46,7 +46,7 @@ jobs:
         env:
           ZULA_API_SECRET: ci-only-zula-api-secret-with-more-than-32-characters
           NEXUS_ENGINE_SECRET_ZOULA: ci-only-nexus-secret-with-more-than-32-characters
-        run: docker compose build --parallel
+        run: docker compose --parallel 2 build
 
   python-comfyui-engine-wrappers:
     name: Python ComfyUI Engine Wrappers
