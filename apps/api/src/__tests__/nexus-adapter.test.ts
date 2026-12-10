@@ -82,6 +82,7 @@ describe('NEXUS engine adapter contract', () => {
 
     const invalid = await app.inject({
       method: 'POST', url: '/jobs',
+      headers: { 'x-nexus-api-version': '1.0' },
       payload: { jobType: 'creative.story', nexusJobId: 'nexus-3', payload: { brief: 'x' } },
     });
     expect(invalid.statusCode).toBe(400);
@@ -90,12 +91,13 @@ describe('NEXUS engine adapter contract', () => {
   it('cancels a queued job and exposes its terminal state', async () => {
     const created = await app.inject({
       method: 'POST', url: '/jobs',
+      headers: { 'x-nexus-api-version': '1.0' },
       payload: { jobType: 'creative.scene', nexusJobId: 'nexus-4', payload: { brief: 'סצנה בתחנת רכבת' } },
     });
     const id = created.json<{ engineJobId: string }>().engineJobId;
     const cancelled = await app.inject({ method: 'DELETE', url: `/jobs/${id}`, headers: { 'x-nexus-api-version': '1.0' } });
     expect(cancelled.statusCode).toBe(200);
-    const status = await app.inject({ method: 'GET', url: `/jobs/${id}` });
+    const status = await app.inject({ method: 'GET', url: `/jobs/${id}`, headers: { 'x-nexus-api-version': '1.0' } });
     expect(status.json().status).toBe('cancelled');
   });
 });
