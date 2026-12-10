@@ -1,0 +1,46 @@
+{
+  "_meta": {
+    "id": "i2v_wan22_14b",
+    "task": "image_to_video",
+    "engine": "video",
+    "title": "Image to video, high quality (Wan 2.2 I2V 14B, Lightx2v 4 steps, 16 fps)",
+    "output": "video",
+    "quality": "high",
+    "models": [
+      ["diffusion_models", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"],
+      ["diffusion_models", "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors"],
+      ["loras", "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors"],
+      ["loras", "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors"],
+      ["text_encoders", "umt5_xxl_fp8_e4m3fn_scaled.safetensors"],
+      ["vae", "wan_2.1_vae.safetensors"]
+    ]
+  },
+  "_params": {
+    "prompt":   {"node": "9", "input": "text", "type": "string"},
+    "negative": {"node": "10", "input": "text", "type": "string"},
+    "image":    {"node": "11", "input": "image", "type": "image"},
+    "width":    {"node": "12", "input": "width", "type": "int", "min": 320, "max": 1280, "step": 16},
+    "height":   {"node": "12", "input": "height", "type": "int", "min": 320, "max": 1280, "step": 16},
+    "length":   {"node": "12", "input": "length", "type": "int", "min": 5, "max": 121, "step": 4, "offset": 1},
+    "seed":     {"node": "13", "input": "noise_seed", "type": "seed"},
+    "fps":      {"node": "16", "input": "fps", "type": "float", "min": 8, "max": 30},
+    "prefix":   {"node": "17", "input": "filename_prefix", "type": "string"}
+  },
+  "1":  {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "weight_dtype": "default"}},
+  "2":  {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "weight_dtype": "default"}},
+  "3":  {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
+  "4":  {"class_type": "VAELoader", "inputs": {"vae_name": "wan_2.1_vae.safetensors"}},
+  "5":  {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "strength_model": 1.0}},
+  "6":  {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["2", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors", "strength_model": 1.0}},
+  "7":  {"class_type": "ModelSamplingSD3", "inputs": {"model": ["5", 0], "shift": 5.0}},
+  "8":  {"class_type": "ModelSamplingSD3", "inputs": {"model": ["6", 0], "shift": 5.0}},
+  "9":  {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": "the camera slowly pushes in while the subject turns toward the light"}},
+  "10": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": "blurry, low quality, static, distorted, deformed, watermark, text, jpeg artifacts, extra limbs"}},
+  "11": {"class_type": "LoadImage", "inputs": {"image": "start.png"}},
+  "12": {"class_type": "WanImageToVideo", "inputs": {"positive": ["9", 0], "negative": ["10", 0], "vae": ["4", 0], "width": 640, "height": 640, "length": 81, "batch_size": 1, "start_image": ["11", 0]}},
+  "13": {"class_type": "KSamplerAdvanced", "inputs": {"model": ["7", 0], "add_noise": "enable", "noise_seed": 42, "steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "positive": ["12", 0], "negative": ["12", 1], "latent_image": ["12", 2], "start_at_step": 0, "end_at_step": 2, "return_with_leftover_noise": "enable"}},
+  "14": {"class_type": "KSamplerAdvanced", "inputs": {"model": ["8", 0], "add_noise": "disable", "noise_seed": 0, "steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "positive": ["12", 0], "negative": ["12", 1], "latent_image": ["13", 0], "start_at_step": 2, "end_at_step": 10000, "return_with_leftover_noise": "disable"}},
+  "15": {"class_type": "VAEDecode", "inputs": {"samples": ["14", 0], "vae": ["4", 0]}},
+  "16": {"class_type": "CreateVideo", "inputs": {"images": ["15", 0], "fps": 16.0}},
+  "17": {"class_type": "SaveVideo", "inputs": {"video": ["16", 0], "filename_prefix": "zula/wan14b_i2v", "format": "mp4", "codec": "h264"}}
+}

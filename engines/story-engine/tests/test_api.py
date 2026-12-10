@@ -41,3 +41,22 @@ def test_generation_returns_clear_error_without_provider(monkeypatch):
     )
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "provider_not_configured"
+
+
+def test_generation_returns_structured_content(monkeypatch):
+    import zoula_engine.main as api
+
+    monkeypatch.setattr(
+        api,
+        "generate_text",
+        lambda system, prompt: {"text": "סיפור לדוגמה", "provider": "openai", "model": "test-model"},
+    )
+    response = client.post(
+        "/v1/generations",
+        json={"task": "story", "brief": "סיפור על עיר שנעלמה", "language": "Hebrew"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["content"] == "סיפור לדוגמה"
+    assert body["text"] == body["content"]
+    assert body["task"] == "story"

@@ -1,17 +1,68 @@
-name: ZOULA CI
+name: CI
 
 on:
   push:
+    branches: ['**']
   pull_request:
 
 jobs:
-  test:
+  ts-build-test:
+    name: TypeScript Build & Test
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'pnpm' }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r build
+      - run: pnpm -r test
+
+  python-story-engine:
+    name: Python Story Engine Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engines/story-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -e ".[dev]" --quiet
+      - run: pytest tests/ -v
+
+  docker-compose-config:
+    name: Docker Compose Configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        env:
+          ZULA_API_SECRET: ci-only-zula-api-secret-with-more-than-32-characters
+          NEXUS_ENGINE_SECRET_ZOULA: ci-only-nexus-secret-with-more-than-32-characters
+        run: docker compose config --quiet
+      - name: Build all ZULA service images
+        env:
+          ZULA_API_SECRET: ci-only-zula-api-secret-with-more-than-32-characters
+          NEXUS_ENGINE_SECRET_ZOULA: ci-only-nexus-secret-with-more-than-32-characters
+        run: docker compose --parallel 2 build
+
+  python-comfyui-engine-wrappers:
+    name: Python ComfyUI Engine Wrappers
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        engine: [image, video]
+    defaults:
+      run:
+        working-directory: engines/${{ matrix.engine }}-engine
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev]"
-      - run: pytest
+          python-version: '3.12'
+      - run: pip install -e ../../packages/comfyui-adapter
+      - run: pip install fastapi uvicorn pydantic httpx pytest
+      - run: pytest tests/ -v
+        env:
+          PYTHONPATH: src

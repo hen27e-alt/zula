@@ -1,12 +1,43 @@
-.venv/
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Python
 __pycache__/
 *.py[cod]
+*.egg-info/
+.venv/
 .pytest_cache/
 .coverage
 htmlcov/
-.env
-.env.*
-!.env.example
-dist/
-build/
-*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Data
+data/
+*.db
+
+# Generated media and runtime outputs
+comfy_outputs/
+outputs/
+*.mp4
+*.webm
+*.mov
+*.wav
+*.mp3

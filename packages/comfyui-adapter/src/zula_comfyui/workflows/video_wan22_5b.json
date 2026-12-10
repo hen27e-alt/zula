@@ -1,0 +1,41 @@
+{
+  "_meta": {
+    "id": "video_wan22_5b",
+    "task": "text_to_video",
+    "tasks": ["text_to_video", "image_to_video"],
+    "engine": "video",
+    "title": "Video from text, or from a start image (Wan 2.2 TI2V 5B, 24 fps)",
+    "output": "video",
+    "quality": "standard",
+    "models": [
+      ["diffusion_models", "wan2.2_ti2v_5B_fp16.safetensors"],
+      ["text_encoders", "umt5_xxl_fp8_e4m3fn_scaled.safetensors"],
+      ["vae", "wan2.2_vae.safetensors"]
+    ]
+  },
+  "_params": {
+    "prompt":      {"node": "5", "input": "text", "type": "string"},
+    "negative":    {"node": "6", "input": "text", "type": "string"},
+    "start_image": {"node": "7", "input": "image", "type": "image", "optional": true, "detach": [["8", "start_image"]]},
+    "width":       {"node": "8", "input": "width", "type": "int", "min": 320, "max": 1280, "step": 32},
+    "height":      {"node": "8", "input": "height", "type": "int", "min": 320, "max": 1280, "step": 32},
+    "length":      {"node": "8", "input": "length", "type": "int", "min": 5, "max": 121, "step": 4, "offset": 1},
+    "seed":        {"node": "9", "input": "seed", "type": "seed"},
+    "steps":       {"node": "9", "input": "steps", "type": "int", "min": 4, "max": 40},
+    "cfg":         {"node": "9", "input": "cfg", "type": "float", "min": 1, "max": 10},
+    "fps":         {"node": "11", "input": "fps", "type": "float", "min": 8, "max": 30},
+    "prefix":      {"node": "12", "input": "filename_prefix", "type": "string"}
+  },
+  "1":  {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.2_ti2v_5B_fp16.safetensors", "weight_dtype": "default"}},
+  "2":  {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
+  "3":  {"class_type": "VAELoader", "inputs": {"vae_name": "wan2.2_vae.safetensors"}},
+  "4":  {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
+  "5":  {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": "a slow cinematic dolly shot through a misty forest at dawn"}},
+  "6":  {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": "blurry, low quality, static, distorted, deformed, watermark, text, jpeg artifacts, extra limbs"}},
+  "7":  {"class_type": "LoadImage", "inputs": {"image": "start.png"}},
+  "8":  {"class_type": "Wan22ImageToVideoLatent", "inputs": {"vae": ["3", 0], "width": 1280, "height": 704, "length": 121, "batch_size": 1, "start_image": ["7", 0]}},
+  "9":  {"class_type": "KSampler", "inputs": {"model": ["4", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["8", 0], "seed": 42, "steps": 20, "cfg": 5.0, "sampler_name": "uni_pc", "scheduler": "simple", "denoise": 1.0}},
+  "10": {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["3", 0]}},
+  "11": {"class_type": "CreateVideo", "inputs": {"images": ["10", 0], "fps": 24.0}},
+  "12": {"class_type": "SaveVideo", "inputs": {"video": ["11", 0], "filename_prefix": "zula/wan5b", "format": "mp4", "codec": "h264"}}
+}

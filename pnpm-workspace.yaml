@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+  - engines/*
+
+
+# Keep new transitive packages out of production builds until they have aged for 24 hours.
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - electron-to-chromium
