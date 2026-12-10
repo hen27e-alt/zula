@@ -43,8 +43,8 @@ async function notifyApi(jobId: string, status: string, result?: unknown) {
   }
 }
 
-async function requestEngine(url: string, path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`${url}${path}`, { ...init, signal: AbortSignal.timeout(60_000) });
+async function requestEngine(url: string, path: string, init?: RequestInit, timeoutMs = 60_000): Promise<Response> {
+  return fetch(`${url}${path}`, { ...init, signal: AbortSignal.timeout(timeoutMs) });
 }
 
 async function dispatchEngine(engine: EngineId, input: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -56,7 +56,7 @@ async function dispatchEngine(engine: EngineId, input: Record<string, unknown>):
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...input, task: typeof input['task'] === 'string' ? input['task'] : 'story' }),
-    });
+    }, 5 * 60_000);
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       throw new Error(`Story engine returned ${res.status}: ${text.slice(0, 200)}`);
@@ -80,12 +80,26 @@ async function dispatchEngine(engine: EngineId, input: Record<string, unknown>):
   // ComfyUI-backed jobs are asynchronous and can take several minutes.
   const deadline = Date.now() + 60 * 60 * 1000;
   while (Date.now() < deadline) {
-    const statusRes = await requestEngine(url, `/jobs/${encodeURIComponent(engineJobId)}`);
+    let statusRes: Response;
+    try {
+      statusRes = await requestEngine(url, `/jobs/${encodeURIComponent(engineJobId)}`);
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      continue;
+    }
+    if ([502, 503, 504].includes(statusRes.status)) {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      continue;
+    }
     if (!statusRes.ok) throw new Error(`Engine ${engine} status check failed: HTTP ${statusRes.status}`);
     const status = await statusRes.json() as { status: string; error?: string };
     if (status.status === 'failed') throw new Error(status.error ?? `Engine ${engine} job failed`);
     if (status.status === 'done') {
-      const resultRes = await requestEngine(url, `/jobs/${encodeURIComponent(engineJobId)}/result`);
+      const resultRes = await requestEngine(url, `/jobs/${encodeURIComponent(engineJobId)}/result`, undefined, 10 * 60_000);
+      if ([502, 503, 504].includes(resultRes.status)) {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        continue;
+      }
       if (!resultRes.ok) throw new Error(`Engine ${engine} result download failed: HTTP ${resultRes.status}`);
       return resultRes.json() as Promise<Record<string, unknown>>;
     }
