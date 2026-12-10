@@ -94,5 +94,6 @@ def create_generation(request: GenerationRequest) -> dict:
         "service": "zoula",
         "task": request.task,
         "language": request.language,
+        "content": result.get("text", ""),
         **result,
     }
