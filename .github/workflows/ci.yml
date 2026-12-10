@@ -31,8 +31,6 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -e ".[dev]" --quiet
       - run: pytest tests/ -v
-        env:
-          PYTHONPATH: src
 
   docker-compose-config:
     name: Docker Compose Configuration
@@ -62,3 +60,5 @@ jobs:
       - run: pip install -e ../../packages/comfyui-adapter
       - run: pip install fastapi uvicorn pydantic httpx pytest
       - run: pytest tests/ -v
+        env:
+          PYTHONPATH: src
