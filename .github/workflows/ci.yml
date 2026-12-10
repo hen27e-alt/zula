@@ -31,6 +31,8 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -e ".[dev]" --quiet
       - run: pytest tests/ -v
+        env:
+          PYTHONPATH: src
 
   docker-compose-config:
     name: Docker Compose Configuration
