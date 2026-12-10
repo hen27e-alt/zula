@@ -3,7 +3,16 @@ import type { EngineId } from '@zula/contracts';
 
 const REDIS_URL = process.env['REDIS_URL'] ?? 'redis://127.0.0.1:6379';
 const API_URL = process.env['ZULA_API_URL'] ?? 'http://127.0.0.1:4100';
-const connection = { url: REDIS_URL };
+const redis = new URL(REDIS_URL);
+const connection = {
+  host: redis.hostname || '127.0.0.1',
+  port: Number(redis.port || 6379),
+  ...(redis.username ? { username: decodeURIComponent(redis.username) } : {}),
+  ...(redis.password ? { password: decodeURIComponent(redis.password) } : {}),
+  ...(redis.pathname.length > 1 ? { db: Number(redis.pathname.slice(1)) } : {}),
+  ...(redis.protocol === 'rediss:' ? { tls: {} } : {}),
+  maxRetriesPerRequest: null,
+};
 
 export const QUEUE_NAME = 'zula-jobs';
 
