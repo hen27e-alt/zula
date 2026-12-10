@@ -1,45 +1,41 @@
-# ZULA — Development Roadmap
+# ZOULA — Development Roadmap
 
-## Phase A — Foundation (✅ Done)
+## Foundation and orchestration
 
-- [x] TypeScript monorepo (pnpm workspaces)
-- [x] packages/contracts — shared types
-- [x] apps/api — Fastify HTTP + auth + rate limit
-- [x] apps/worker — BullMQ dispatcher
-- [x] apps/web — React RTL Hebrew PWA
-- [x] engines/story-engine — Python FastAPI + OpenAI/Gemini
-- [x] CI — GitHub Actions (TS build + pytest)
-- [x] 14 tests passing (10 Vitest + 4 pytest)
+- [x] pnpm TypeScript workspace and shared contracts
+- [x] Fastify API, rate limiting and health endpoints
+- [x] SQLite persistence for jobs and studio entities
+- [x] Redis/BullMQ queue and background worker
+- [x] Worker-to-API authenticated status callbacks
+- [x] Hebrew-first PWA foundation and writers-room generation screen
+- [x] Story engine with OpenAI/Gemini-compatible provider support
+- [x] NEXUS Engine Adapter v1.0 contract
+- [x] CI for TypeScript build/tests and Python story engine tests
 
-## Phase B — Engine Stubs → Real
+## Image and video
 
-| Engine | Effort | Priority |
-|--------|--------|---------|
-| image | Medium | High |
-| voice (TTS Hebrew) | Medium | High |
-| video | High | Medium |
-| lipsync | High | Medium |
-| editing | Medium | Low |
-| quality | Low | Low |
+- [x] ComfyUI adapter package with workflow validation and model checks
+- [x] Image/video FastAPI wrappers
+- [x] Asynchronous job polling and artifact metadata collection
+- [ ] Live ComfyUI integration test on the target machine
+- [ ] Managed upload API and full asset browser
 
-## Phase C — Persistence & Queue
+## Remaining engines
 
-- [ ] PostgreSQL for job persistence
-- [ ] Redis ACL for queue security
-- [ ] Job status webhooks / SSE
-- [ ] File storage (S3-compatible) for engine outputs
+- [ ] Hebrew TTS voice engine
+- [ ] Lip-sync engine
+- [ ] Editing/FFmpeg engine
+- [ ] Quality-control and continuity engine
 
-## Phase D — Production
+Until implemented, these services remain degraded and reject jobs with HTTP 501.
 
-- [ ] Docker Compose for local stack
-- [ ] HTTPS + Tailscale for remote access
-- [ ] Multi-user RBAC
-- [ ] Monitoring (Prometheus + Grafana)
-- [ ] NEXUS adapter (optional — connect ZULA jobs to NEXUS MCP)
+## Production workbench
 
-## Phase E — UI Polish
-
-- [ ] Job progress bars (SSE)
-- [ ] Script editor (rich text, RTL)
-- [ ] Media preview (image, audio, video)
-- [ ] Mobile PWA install prompt
+- [ ] Screenplay editor with scene cards and version history
+- [ ] Series bible: characters, locations, world rules and continuity
+- [ ] Story breakdown into scenes, shots and production tasks
+- [ ] Character reference library and visual consistency workflow
+- [ ] Media gallery, asset provenance and approval workflow
+- [ ] User accounts, roles and audit trail
+- [ ] Backups, restore drills and operational monitoring
+- [ ] End-to-end integration test from NEXUS submission through completed ZOULA output
