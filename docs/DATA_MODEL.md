@@ -1,65 +1,34 @@
-# ZULA — Data Model
+# ZOULA — Data Model
 
-## TypeScript Types (packages/contracts)
+## Job
 
-### Job
 ```typescript
 interface Job {
-  id: string;               // UUID v4
-  engine: EngineId;         // "story"|"image"|"video"|"voice"|"lipsync"|"editing"|"quality"
-  status: JobStatus;        // "pending"|"running"|"done"|"failed"
-  input: Record<string, unknown>;   // engine-specific input
-  output?: Record<string, unknown>; // engine-specific result
-  error?: string;           // failure message
-  created_at: string;       // ISO 8601
-  updated_at: string;       // ISO 8601
+  id: string;
+  engine: 'story' | 'image' | 'video' | 'voice' | 'lipsync' | 'editing' | 'quality';
+  status: 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
+  input: Record<string, unknown>;
+  output?: Record<string, unknown>;
+  error?: string;
+  created_at: string;
+  updated_at: string;
 }
 ```
 
-### EngineId
-```typescript
-type EngineId = "story" | "image" | "video" | "voice" | "lipsync" | "editing" | "quality"
-```
+## Persistence
 
-### HealthResponse
-```typescript
-interface HealthResponse {
-  status: "ok" | "degraded" | "down";
-  version: string;
-  engine: string;
-  uptime: number;      // seconds
-  checked_at: string;  // ISO 8601
-}
-```
+SQLite stores jobs, studio members, campaigns, production tasks and assets. The default database path is `./data/zula.db`; production should mount a persistent data volume. Redis/BullMQ stores dispatch state and is not the source of truth for completed results.
 
----
+## Creative generation
 
-## Story Engine Input/Output (Python)
+Story engine inputs contain:
+- `task`: story, scene, character or dialogue.
+- `brief`: required creative brief.
+- `language`: Hebrew by default.
+- `genre`, `tone`, `context`: optional creative constraints.
 
-### Generate Request
-```json
-{
-  "task": "story",
-  "brief": "סיפור על מלך שאיבד את ממלכתו",
-  "language": "Hebrew",
-  "max_tokens": 3000
-}
-```
+Image/video engine inputs contain a workflow task, typed `params`, optional managed input images, quality and production context.
 
-### Generate Response
-```json
-{
-  "id": "gen_abc123",
-  "task": "story",
-  "language": "he",
-  "content": "...",
-  "usage": { "prompt_tokens": 50, "completion_tokens": 800 }
-}
-```
+## Studio entities
 
----
-
-## Storage
-
-Currently: in-memory Map (for prototype).  
-Production: PostgreSQL or SQLite for jobs, Redis for queue state.
+Campaigns, members, production tasks and assets are persisted separately from engine jobs. Their identifiers can be referenced from job context and output metadata.
