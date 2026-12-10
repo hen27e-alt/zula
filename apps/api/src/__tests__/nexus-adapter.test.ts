@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   store: new Map<string, any>(),
   enqueueJob: vi.fn(async () => {}),
   cancelQueuedJob: vi.fn(async () => true),
+  closeQueue: vi.fn(async () => {}),
 }));
 
 vi.mock('../db/store.js', () => ({
@@ -33,6 +34,7 @@ vi.mock('../db/store.js', () => ({
 vi.mock('../queue.js', () => ({
   enqueueJob: (...args: unknown[]) => mocks.enqueueJob(...args),
   cancelQueuedJob: (...args: unknown[]) => mocks.cancelQueuedJob(...args),
+  closeQueue: () => mocks.closeQueue(),
 }));
 
 import { buildApp } from '../app.js';
