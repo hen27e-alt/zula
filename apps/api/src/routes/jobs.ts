@@ -16,7 +16,7 @@ export async function jobsRouter(app: FastifyInstance): Promise<void> {
     return job;
   });
 
-  app.post<{ Body: CreateJobRequest; Reply: Job }>('/', async (req, reply) => {
+  app.post<{ Body: CreateJobRequest; Reply: Job | { error: string } }>('/', async (req, reply) => {
     const body = req.body;
     if (!body || !body.engine || !body.input || typeof body.input !== 'object' || Array.isArray(body.input)) {
       return reply.code(400).send({ error: 'engine and object input are required' });
