@@ -3,15 +3,15 @@ import type { EngineCapabilities, EngineId, HealthResponse } from '@zula/contrac
 
 const ENGINE_REGISTRY: Record<EngineId, EngineCapabilities & { port: number }> = {
   story:   { engine: 'story',   version: '0.1.0', port: 8000, features: ['generate-script','outline','dialogue','scene-breakdown'], languages: ['he','en'] },
-  image:   { engine: 'image',   version: '0.1.0', port: 8001, features: ['generate','style-transfer','upscale','inpaint'], languages: ['he','en'] },
-  video:   { engine: 'video',   version: '0.1.0', port: 8002, features: ['generate','stitch','transitions','slow-motion'], languages: ['he','en'] },
-  voice:   { engine: 'voice',   version: '0.1.0', port: 8003, features: ['tts','clone','dub','noise-reduce'], languages: ['he','en'] },
-  lipsync: { engine: 'lipsync', version: '0.1.0', port: 8004, features: ['sync','dub-sync','facial-track'], languages: ['he','en'] },
-  editing: { engine: 'editing', version: '0.1.0', port: 8005, features: ['cut','merge','subtitle','color-grade','audio-mix'], languages: ['he','en'] },
-  quality: { engine: 'quality', version: '0.1.0', port: 8006, features: ['review','score','report','flag-issues'], languages: ['he','en'] },
+  image:   { engine: 'image',   version: '0.1.0', port: 8001, features: ['text_to_image','image_edit'], languages: ['en'] },
+  video:   { engine: 'video',   version: '0.1.0', port: 8002, features: ['text_to_video','image_to_video'], languages: ['en'] },
+  voice:   { engine: 'voice',   version: '0.1.0', port: 8003, features: [], languages: [] },
+  lipsync: { engine: 'lipsync', version: '0.1.0', port: 8004, features: [], languages: [] },
+  editing: { engine: 'editing', version: '0.1.0', port: 8005, features: [], languages: [] },
+  quality: { engine: 'quality', version: '0.1.0', port: 8006, features: [], languages: [] },
 };
 
-async function probeEngine(id: EngineId): Promise<{ id: EngineId; online: boolean; latencyMs: number; version?: string }> {
+async function probeEngine(id: EngineId): Promise<{ id: EngineId; online: boolean; status: string; latencyMs: number; version?: string }> {
   const { port } = ENGINE_REGISTRY[id];
   const url = process.env[`${id.toUpperCase()}_ENGINE_URL`] ?? `http://127.0.0.1:${port}`;
   const start = Date.now();
@@ -20,11 +20,12 @@ async function probeEngine(id: EngineId): Promise<{ id: EngineId; online: boolea
     const latencyMs = Date.now() - start;
     if (res.ok) {
       const body = await res.json() as HealthResponse;
-      return { id, online: body.status === 'ok', latencyMs, version: body.version };
+      const status = body.status === 'ok' || body.status === 'degraded' ? body.status : 'down';
+      return { id, online: status !== 'down', status, latencyMs, version: body.version };
     }
-    return { id, online: false, latencyMs };
+    return { id, online: false, status: 'down', latencyMs };
   } catch {
-    return { id, online: false, latencyMs: Date.now() - start };
+    return { id, online: false, status: 'down', latencyMs: Date.now() - start };
   }
 }
 
