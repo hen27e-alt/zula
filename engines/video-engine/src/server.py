@@ -1,24 +1,24 @@
-"""ZULA Video Engine — FastAPI wrapper over zula_comfyui adapter."""
+"""ZULA ENGINE — FastAPI wrapper over the ComfyUI adapter."""
 from __future__ import annotations
 
 import os
 import time
-import asyncio
-import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from zula_comfyui import ComfyUIAdapter
+from zula_comfyui.client import ComfyClient
 
-log = logging.getLogger("zula.video-engine")
-
+ENGINE_ID = "video"
 HOST = os.environ.get("ENGINE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("VIDEO_ENGINE_PORT", "8002"))
 COMFY_URL = os.environ.get("COMFY_URL", "http://127.0.0.1:8188")
+INPUT_ROOT = Path(os.environ.get("ZULA_INPUT_DIR", "./data/inputs")).resolve()
+INPUT_ROOT.mkdir(parents=True, exist_ok=True)
 
 _adapter: ComfyUIAdapter | None = None
 START = time.monotonic()
@@ -27,17 +27,14 @@ START = time.monotonic()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _adapter
-    from zula_comfyui.client import ComfyClient
-    _adapter = ComfyUIAdapter(client=ComfyClient(base_url=COMFY_URL))
-    log.info("video-engine ready, ComfyUI=%s", COMFY_URL)
+    _adapter = ComfyUIAdapter(client=ComfyClient(url=COMFY_URL))
     yield
 
 
-app = FastAPI(title="ZULA Video Engine", version="0.1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app = FastAPI(title=f"ZOULA {Video} Engine", version="0.1.0", lifespan=lifespan)
 
 
-def _adapter_or_raise() -> ComfyUIAdapter:
+def adapter_or_raise() -> ComfyUIAdapter:
     if _adapter is None:
         raise HTTPException(503, "Engine not ready")
     return _adapter
@@ -45,37 +42,76 @@ def _adapter_or_raise() -> ComfyUIAdapter:
 
 @app.get("/health")
 def health():
-    a = _adapter_or_raise()
-    result = a.health("video")
-    status_code = 200 if result["status"] in ("ok", "degraded") else 503
+    result = adapter_or_raise().health(ENGINE_ID)
     from fastapi.responses import JSONResponse
-    return JSONResponse(content=result, status_code=status_code)
+    return JSONResponse(content=result, status_code=200 if result["status"] in ("ok", "degraded") else 503)
 
 
 @app.get("/capabilities")
 @app.get("/v1/capabilities")
 def capabilities():
-    return _adapter_or_raise().capabilities("video")
+    return adapter_or_raise().capabilities(ENGINE_ID)
 
 
 class ProcessRequest(BaseModel):
-    engine: str = "video"
+    engine: str = ENGINE_ID
     input: dict[str, Any]
     priority: str = "normal"
 
 
+def _validated_images(images: dict[str, str]) -> dict[str, str]:
+    safe: dict[str, str] = {}
+    for name, raw_path in images.items():
+        path = Path(raw_path).resolve(strict=True)
+        if INPUT_ROOT not in path.parents or not path.is_file():
+            raise HTTPException(400, f"Image '{name}' must be a file under the configured ZULA_INPUT_DIR.")
+        safe[name] = str(path)
+    return safe
+
+
 @app.post("/process", status_code=202)
 def process(req: ProcessRequest):
-    job = _adapter_or_raise().submit("video", req.input)
-    return job
+    if req.engine != ENGINE_ID:
+        raise HTTPException(400, "Engine id mismatch")
+    values = dict(req.input)
+    task = values.pop("task", "text_to_video")
+    params = values.pop("params", {})
+    images = values.pop("images", {})
+    quality = values.pop("quality", None)
+    context = values.pop("context", {})
+    if not isinstance(task, str) or not isinstance(params, dict) or not isinstance(images, dict):
+        raise HTTPException(400, "task, params and images have invalid types")
+    try:
+        return adapter_or_raise().submit(
+            task,
+            params=params,
+            images=_validated_images(images),
+            quality=quality,
+            context=context,
+        )
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.get("/jobs/{job_id}")
 def job_status(job_id: str):
-    result = _adapter_or_raise().status(job_id)
-    if result is None:
-        raise HTTPException(404, "Job not found")
-    return result
+    try:
+        return adapter_or_raise().status(job_id)
+    except Exception as exc:
+        raise HTTPException(502, "Unable to read ComfyUI job status") from exc
+
+
+@app.get("/jobs/{job_id}/result")
+def job_result(job_id: str):
+    try:
+        result = adapter_or_raise().result(job_id)
+        if result.get("status") != "done":
+            raise HTTPException(409, "Job is not complete")
+        return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, "Unable to collect ComfyUI job result") from exc
 
 
 if __name__ == "__main__":
