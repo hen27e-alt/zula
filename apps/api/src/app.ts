@@ -8,6 +8,8 @@ import { eventsRouter } from './routes/events.js';
 import { studioRouter } from './routes/studio.js';
 import { authMiddleware } from './middleware/auth.js';
 import { nexusAdapterRouter } from './routes/nexus-adapter.js';
+import { closeQueue } from './queue.js';
+import { closeDb } from './db/store.js';
 
 export async function buildApp() {
   const app = Fastify({ logger: false });
@@ -16,6 +18,10 @@ export async function buildApp() {
   await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
 
   app.addHook('onRequest', authMiddleware);
+  app.addHook('onClose', async () => {
+    await closeQueue();
+    closeDb();
+  });
 
   // Exact health path required by the NEXUS Engine Adapter contract.
   app.get('/health', async () => ({
