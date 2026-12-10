@@ -1,38 +1,38 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import type { Job } from '@zula/contracts';
 
-const store = new Map<string, Job>();
-let sequence = 0;
+const mocks = vi.hoisted(() => ({
+  store: new Map<string, any>(),
+  enqueueJob: vi.fn(async () => {}),
+  cancelQueuedJob: vi.fn(async () => true),
+}));
 
 vi.mock('../db/store.js', () => ({
-  createJob: (request: { engine: Job['engine']; input: Record<string, unknown> }) => {
+  createJob: (request: { engine: string; input: Record<string, unknown> }) => {
     const now = new Date().toISOString();
-    const job: Job = {
-      id: `zula-test-${++sequence}`,
+    const job = {
+      id: `zula-test-${mocks.store.size + 1}`,
       engine: request.engine,
       status: 'pending',
       input: request.input,
       created_at: now,
       updated_at: now,
     };
-    store.set(job.id, job);
+    mocks.store.set(job.id, job);
     return job;
   },
-  getJob: (id: string) => store.get(id) ?? null,
-  updateJobStatus: (id: string, status: Job['status'], output?: Record<string, unknown>, error?: string) => {
-    const job = store.get(id);
+  getJob: (id: string) => mocks.store.get(id) ?? null,
+  updateJobStatus: (id: string, status: string, output?: Record<string, unknown>, error?: string) => {
+    const job = mocks.store.get(id);
     if (!job) return null;
-    const updated: Job = { ...job, status, ...(output ? { output } : {}), ...(error ? { error } : {}), updated_at: new Date().toISOString() };
-    store.set(id, updated);
+    const updated = { ...job, status, ...(output ? { output } : {}), ...(error ? { error } : {}), updated_at: new Date().toISOString() };
+    mocks.store.set(id, updated);
     return updated;
   },
 }));
 
-const enqueueJob = vi.fn(async () => {});
-const cancelQueuedJob = vi.fn(async () => true);
 vi.mock('../queue.js', () => ({
-  enqueueJob: (...args: unknown[]) => enqueueJob(...args),
-  cancelQueuedJob: (...args: unknown[]) => cancelQueuedJob(...args),
+  enqueueJob: (...args: unknown[]) => mocks.enqueueJob(...args),
+  cancelQueuedJob: (...args: unknown[]) => mocks.cancelQueuedJob(...args),
 }));
 
 import { buildApp } from '../app.js';
@@ -64,7 +64,7 @@ describe('NEXUS engine adapter contract', () => {
     const body = response.json<{ engineJobId: string; status: string; nexusJobId: string }>();
     expect(body.status).toBe('queued');
     expect(body.nexusJobId).toBe('nexus-job-01');
-    expect(enqueueJob).toHaveBeenCalledTimes(1);
+    expect(mocks.enqueueJob).toHaveBeenCalledTimes(1);
 
     const status = await app.inject({ method: 'GET', url: `/jobs/${body.engineJobId}` });
     expect(status.statusCode).toBe(200);
