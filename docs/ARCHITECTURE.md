@@ -1,57 +1,50 @@
-# ZULA — Architecture
+# ZOULA — Architecture
 
-## Overview
+## Product boundary
 
-ZULA is an AI-powered cinematic production platform for drama, series, and film production.
-It is **independent of NEXUS** but can connect to it in future via an API adapter.
+ZOULA is an independent AI creative and drama-production engine for stories, characters, scenes, dialogue, image generation and video generation. It owns its source repository, runtime, SQLite database, Redis queue, workers, workflows and release lifecycle.
 
-## Monorepo Structure
+NEXUS is an external control plane. It communicates with ZOULA only through the versioned Engine Adapter HTTP contract. NEXUS must not import ZOULA packages or read its database directly.
 
-```
-zula/
-├── apps/
-│   ├── api/        Fastify HTTP API — job orchestration (:4100)
-│   ├── web/        React RTL PWA — Hebrew-first UI (:5200)
-│   └── worker/     BullMQ background worker (requires Redis)
-├── engines/
-│   └── story-engine/   Python FastAPI — LLM story generation (:8000)
-├── packages/
-│   ├── contracts/  Shared TypeScript types (Job, Engine, Health)
-│   ├── config/     Env-driven configuration
-│   └── observability/  Pino structured logging
-└── docs/
-```
+## Services
 
-## Runtime Architecture
+- `apps/web`: React RTL PWA.
+- `apps/api`: Fastify API, authentication, rate limiting, SQLite persistence and NEXUS adapter.
+- `apps/worker`: BullMQ worker that dispatches durable jobs to engines.
+- `engines/story-engine`: Python FastAPI, OpenAI/Gemini text generation.
+- `engines/image-engine` / `engines/video-engine`: FastAPI wrappers over the ComfyUI adapter.
+- `engines/voice-engine`, `lipsync-engine`, `editing-engine`, `quality-engine`: extension placeholders, explicitly degraded until implemented.
+- `packages/contracts`: shared TypeScript contracts.
+- `packages/comfyui-adapter`: workflow-aware ComfyUI client and artifact collector.
 
-```
-[Web Browser / Mobile]
-        │ HTTPS
-        ▼
-  [apps/api :4100]  ←── Bearer token auth
-        │
-        ├── POST /api/v1/jobs  →  [apps/worker]  →  [engines/*]
-        ├── GET  /api/v1/engines  (registry, no I/O)
-        └── GET  /health  (public)
+## Job flow
 
-[apps/worker]  ←── BullMQ / Redis queue
-        │
-        └── HTTP  →  [engines/story-engine :8000]
-                 →  [future: image, video, voice, lipsync, editing, quality]
-```
+1. A client submits a job to `POST /api/v1/jobs` or NEXUS submits to `POST /jobs`.
+2. API validates and persists the job in SQLite.
+3. API enqueues the job in Redis/BullMQ.
+4. Worker claims the job and updates its state through the authenticated API.
+5. Worker calls the selected engine. Story generation is a direct request/response operation. ComfyUI image/video work is asynchronous and polled until complete.
+6. API stores the output/error and emits job events.
+7. Clients read the result from `GET /api/v1/jobs/:id`; NEXUS reads `GET /jobs/:id` and `GET /jobs/:id/result`.
 
-## Trust Boundaries
+## Trust boundaries
 
-| Boundary | From | To | Auth |
-|----------|------|----|------|
-| External → API | Browser/app | apps/api | Bearer ZULA_API_SECRET |
-| API → Worker | Internal | BullMQ queue | Redis ACL (future) |
-| Worker → Engine | Internal | engine HTTP | None (loopback only) |
-| Engine → LLM | Outbound | OpenAI/Gemini | API key (env var) |
+| Boundary | Authentication |
+|---|---|
+| Browser UI → API | Same-origin local UI origin allowlist |
+| NEXUS SERVER → ZOULA adapter | Bearer `NEXUS_ENGINE_SECRET_ZOULA` + API version 1.0 |
+| Worker → API callbacks | Bearer `ZULA_API_SECRET` |
+| Worker → engines | Private Docker/local network |
+| Engines → providers | Server-side provider API keys |
+| Image/video engines → ComfyUI | Private trusted host/network; ComfyUI has no built-in auth |
 
-## Design Principles
+## Persistence
 
-1. **Hebrew-first**: UI and all AI prompts default to Hebrew.
-2. **Engine isolation**: each engine is an independent process with its own health endpoint.
-3. **No secrets in code**: all credentials via environment variables.
-4. **Local-first**: all services listen on `127.0.0.1` by default.
+- SQLite is the system of record for jobs, campaigns, members, tasks and assets.
+- Redis/BullMQ is the dispatch queue, not the permanent business record.
+- ComfyUI artifacts and job metadata are written to the configured output directory.
+- Database and output folders must be mounted to persistent storage in deployment.
+
+## Current implementation boundary
+
+Story/scene/character/dialogue, job orchestration and ComfyUI-backed image/video are implemented. Voice, lip-sync, editing and quality services remain placeholders and must report degraded health and reject work with HTTP 501. A healthy placeholder process is not a supported production capability.
