@@ -1,44 +1,23 @@
-# ZULA — System Map
+# ZOULA — System Map
 
-## Services
+| Service | Port | Runtime | Readiness |
+|---|---:|---|---|
+| Web PWA | 5200 | React/Vite or Nginx | Partial workbench |
+| API | 4100 | Fastify | Implemented |
+| Redis | 6379 | Redis 7 | Required for worker |
+| Worker | — | BullMQ | Implemented; single-job concurrency |
+| Story engine | 8000 | Python/FastAPI | Implemented; provider key required |
+| Image engine | 8001 | Python/FastAPI + ComfyUI | Implemented; workflow/model dependent |
+| Video engine | 8002 | Python/FastAPI + ComfyUI | Implemented; workflow/model dependent |
+| Voice engine | 8003 | TypeScript placeholder | Degraded; HTTP 501 |
+| Lip-sync engine | 8004 | TypeScript placeholder | Degraded; HTTP 501 |
+| Editing engine | 8005 | TypeScript placeholder | Degraded; HTTP 501 |
+| Quality engine | 8006 | TypeScript placeholder | Degraded; HTTP 501 |
 
-| Service | Port | Language | Status |
-|---------|------|----------|--------|
-| apps/api | 4100 | TypeScript / Fastify | ✅ Ready |
-| apps/web | 5200 | TypeScript / React | ✅ Ready |
-| apps/worker | — | TypeScript / BullMQ | ✅ Ready (needs Redis) |
-| engines/story-engine | 8000 | Python / FastAPI | ✅ Ready |
-| engines/image-engine | 8001 | — | 🔲 Stub |
-| engines/video-engine | 8002 | — | 🔲 Stub |
-| engines/voice-engine | 8003 | — | 🔲 Stub |
-| engines/lipsync-engine | 8004 | — | 🔲 Stub |
-| engines/editing-engine | 8005 | — | 🔲 Stub |
-| engines/quality-engine | 8006 | — | 🔲 Stub |
+## Job lifecycle
 
-## Engine Health Contracts
+Client → API validates/persists → BullMQ → worker → engine → worker callback → SQLite result → client/NEXUS reads result.
 
-Every engine must implement:
+## NEXUS integration
 
-```
-GET /health
-→ 200 { status: "ok"|"degraded"|"down", version, engine, uptime, checked_at }
-```
-
-## Data Flow: Job Lifecycle
-
-```
-1. Client POST /api/v1/jobs { engine: "story", input: { brief: "..." } }
-2. API creates Job (status: pending) → enqueues to BullMQ
-3. Worker picks job → calls engine HTTP endpoint
-4. Engine calls LLM provider → returns generated content
-5. Worker updates job status → done / failed
-6. Client GET /api/v1/jobs/:id → reads result
-```
-
-## External Dependencies
-
-| Dependency | Purpose | Required |
-|-----------|---------|---------|
-| Redis | BullMQ job queue | For Worker |
-| OpenAI API | Story generation | Optional (or Gemini) |
-| Gemini API | Story generation | Optional (or OpenAI) |
+ZOULA exposes the Engine Adapter v1.0 contract at the API root. NEXUS authenticates with `NEXUS_ENGINE_SECRET_ZOULA`. ZOULA remains independent and owns all processing and data.
