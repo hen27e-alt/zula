@@ -31,3 +31,32 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -e ".[dev]" --quiet
       - run: pytest tests/ -v
+
+  docker-compose-config:
+    name: Docker Compose Configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        env:
+          ZULA_API_SECRET: ci-only-zula-api-secret-with-more-than-32-characters
+          NEXUS_ENGINE_SECRET_ZOULA: ci-only-nexus-secret-with-more-than-32-characters
+        run: docker compose config --quiet
+
+  python-comfyui-engine-wrappers:
+    name: Python ComfyUI Engine Wrappers
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        engine: [image, video]
+    defaults:
+      run:
+        working-directory: engines/${{ matrix.engine }}-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -e ../../packages/comfyui-adapter
+      - run: pip install fastapi uvicorn pydantic httpx pytest
+      - run: pytest tests/ -v
