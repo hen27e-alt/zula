@@ -19,7 +19,7 @@ const ENGINE_URLS: Record<EngineId, string> = {
 
 async function notifyApi(jobId: string, status: string, result?: unknown) {
   try {
-    await fetch(`${API_URL}/api/v1/jobs/${jobId}/status`, {
+    const response = await fetch(`${API_URL}/api/v1/jobs/${jobId}/status`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -28,8 +28,9 @@ async function notifyApi(jobId: string, status: string, result?: unknown) {
       body: JSON.stringify({ status, ...(result !== undefined ? { result } : {}) }),
       signal: AbortSignal.timeout(3000),
     });
-  } catch {
-    // best-effort — API may be down
+    if (!response.ok) throw new Error(`API status update failed: HTTP ${response.status}`);
+  } catch (error) {
+    console.error('[worker] unable to update API job state:', error);
   }
 }
 
@@ -109,3 +110,10 @@ worker.on('completed', (job) => console.log(`[worker] job ${job.id} completed`))
 worker.on('failed', (job, err) => console.error(`[worker] job ${job?.id} failed:`, err.message));
 
 console.log(`[zula-worker] started queue=${QUEUE_NAME} redis=${REDIS_URL}`);
+
+const shutdown = async () => {
+  await worker.close();
+  process.exit(0);
+};
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);
