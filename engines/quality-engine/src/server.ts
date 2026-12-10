@@ -8,8 +8,8 @@ const START = Date.now();
 const CAPABILITIES = {
   engine: ENGINE_ID,
   version: '0.1.0',
-  status: 'stub',
-  features: ['review','score','report','flag-issues'.split(',')].flat(),
+  status: 'degraded',
+  features: [],
   languages: ['he', 'en'],
   note: 'Stub engine — returns placeholder responses. Real implementation pending.',
 };
@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/health') {
     return respond(res, 200, {
-      status: 'ok',
+      status: 'degraded',
       version: '0.1.0',
       engine: ENGINE_ID,
       uptime: Math.floor((Date.now() - START) / 1000),
@@ -38,19 +38,11 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'POST' && url.pathname === '/process') {
-    let body = '';
-    req.on('data', (c) => { body += c; });
-    req.on('end', () => {
-      const input = JSON.parse(body || '{}') as Record<string, unknown>;
-      return respond(res, 202, {
-        job_id: `stub_${Date.now()}`,
-        engine: ENGINE_ID,
-        status: 'pending',
-        input,
-        message: 'Stub engine — not yet implemented',
-      });
+    return respond(res, 501, {
+      error: 'ENGINE_NOT_IMPLEMENTED',
+      engine: ENGINE_ID,
+      message: 'This engine is a placeholder and does not accept production jobs yet.',
     });
-    return;
   }
 
   respond(res, 404, { error: 'Not found' });
