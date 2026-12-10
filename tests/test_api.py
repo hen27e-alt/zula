@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from zoula_engine.main import app
+from zoula_engine.providers.text_generation import ProviderNotConfigured
 
 client = TestClient(app)
 
@@ -27,13 +28,16 @@ def test_generation_rejects_unknown_task():
     assert response.status_code == 422
 
 
-def test_generation_requires_provider_key_when_not_configured(monkeypatch):
-    from zoula_engine.providers import text_generation
+def test_generation_returns_clear_error_without_provider(monkeypatch):
+    import zoula_engine.main as api
 
-    monkeypatch.setattr(text_generation.settings, "provider", "openai")
-    monkeypatch.setattr(text_generation.settings, "openai_api_key", "")
+    def missing_provider(*args, **kwargs):
+        raise ProviderNotConfigured("missing key")
+
+    monkeypatch.setattr(api, "generate_text", missing_provider)
     response = client.post(
         "/v1/generations",
         json={"task": "story", "brief": "A story about a lost city"},
     )
     assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "provider_not_configured"
