@@ -75,6 +75,13 @@ export async function nexusAdapterRouter(app: FastifyInstance): Promise<void> {
     };
   });
 
+  app.get<{ Params: { id: string } }>('/jobs/:id/result', async (req, reply) => {
+    const job = getJob(req.params.id);
+    if (!job) return reply.code(404).send({ error: 'JOB_NOT_FOUND', message: 'ZOULA job not found.' });
+    if (job.status !== 'done') return reply.code(409).send({ error: 'JOB_NOT_COMPLETE', message: 'ZOULA job has not completed.' });
+    return { engineJobId: job.id, output: job.output ?? null };
+  });
+
   app.delete<{ Params: { id: string } }>('/jobs/:id', async (req, reply) => {
     const job = getJob(req.params.id);
     if (!job) return reply.code(404).send({ error: 'JOB_NOT_FOUND', message: 'ZOULA job not found.' });
