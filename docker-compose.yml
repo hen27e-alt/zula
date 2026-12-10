@@ -51,12 +51,13 @@ services:
       - ZULA_API_URL=http://api:4100
       - ZULA_API_SECRET=${ZULA_API_SECRET:?Set ZULA_API_SECRET in .env}
       - ZULA_DB_PATH=/data/zula.db
-      - ZULA_API_SECRET=${ZULA_API_SECRET:?Set ZULA_API_SECRET in .env}
     volumes:
       - api-data:/data
     depends_on:
       redis:
         condition: service_healthy
+      api:
+        condition: service_started
 
   story-engine:
     build:
