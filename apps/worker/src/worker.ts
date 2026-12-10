@@ -47,7 +47,7 @@ async function dispatchEngine(engine: EngineId, input: Record<string, unknown>):
     const res = await requestEngine(url, '/v1/generations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task: input['task'] ?? 'story', ...input }),
+      body: JSON.stringify({ ...input, task: typeof input['task'] === 'string' ? input['task'] : 'story' }),
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
