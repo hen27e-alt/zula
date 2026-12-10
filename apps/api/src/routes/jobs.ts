@@ -2,8 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import type { Job, JobStatus, CreateJobRequest, JobListResponse } from '@zula/contracts';
 import { createJob, getJob, listJobs, deleteJob, updateJobStatus } from '../db/store.js';
 import { emitJobEvent } from './events.js';
+import { enqueueJob } from '../queue.js';
 
-const VALID_STATUSES = new Set<string>(['pending', 'running', 'done', 'failed']);
+const VALID_STATUSES = new Set<string>(['pending', 'running', 'done', 'failed', 'cancelled']);
 
 export async function jobsRouter(app: FastifyInstance): Promise<void> {
   app.get<{ Reply: JobListResponse }>('/', async () => listJobs());
@@ -15,7 +16,18 @@ export async function jobsRouter(app: FastifyInstance): Promise<void> {
   });
 
   app.post<{ Body: CreateJobRequest; Reply: Job }>('/', async (req, reply) => {
-    const job = createJob(req.body);
+    const body = req.body;
+    if (!body || !body.engine || !body.input || typeof body.input !== 'object' || Array.isArray(body.input)) {
+      return reply.code(400).send({ error: 'engine and object input are required' });
+    }
+    const job = createJob(body);
+    try {
+      await enqueueJob(job, body.priority ?? 'normal');
+    } catch (error) {
+      updateJobStatus(job.id, 'failed', undefined, 'QUEUE_UNAVAILABLE');
+      req.log.error({ err: error, jobId: job.id }, 'Failed to enqueue ZULA job');
+      return reply.code(503).send({ error: 'Job queue is unavailable' });
+    }
     emitJobEvent(job.id, 'created', job);
     return reply.code(202).send(job);
   });
@@ -27,10 +39,13 @@ export async function jobsRouter(app: FastifyInstance): Promise<void> {
       if (!VALID_STATUSES.has(status)) {
         return reply.code(400).send({ error: `Invalid status: ${status}` });
       }
-      const output = result !== undefined && result !== null
+      const output = result !== undefined && result !== null && status !== 'failed'
         ? (result as Record<string, unknown>)
         : undefined;
-      const updated = updateJobStatus(req.params.id, status as JobStatus, output);
+      const error = status === 'failed' && result && typeof result === 'object'
+        ? String((result as Record<string, unknown>)['error'] ?? 'Generation failed')
+        : undefined;
+      const updated = updateJobStatus(req.params.id, status as JobStatus, output, error);
       if (!updated) return reply.code(404).send({ error: 'Job not found' });
       emitJobEvent(updated.id, status, updated);
       return reply.code(200).send(updated);
