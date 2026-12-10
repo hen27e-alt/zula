@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 
 type CreativeTask = 'story' | 'scene' | 'character' | 'dialogue';
 
@@ -16,7 +17,7 @@ const TASKS: Array<{ value: CreativeTask; label: string }> = [
   { value: 'dialogue', label: 'כתיבת דיאלוג' },
 ];
 
-const inputStyle: React.CSSProperties = {
+const inputStyle: CSSProperties = {
   width: '100%', boxSizing: 'border-box', background: '#111827', color: '#f8fafc',
   border: '1px solid #334155', borderRadius: 10, padding: '0.8rem 0.9rem', fontSize: '0.95rem',
 };
