@@ -4,6 +4,7 @@ import { Dashboard } from './pages/Dashboard.js';
 import { Jobs } from './pages/Jobs.js';
 import { Engines } from './pages/Engines.js';
 import Studio from './pages/Studio.js';
+import { StoryStudio } from './pages/StoryStudio.js';
 
 export function App() {
   return (
@@ -13,7 +14,8 @@ export function App() {
           <h1 className="logo">ZULA</h1>
           <nav className="nav">
             <NavLink to="/" end>לוח בקרה</NavLink>
-            <NavLink to="/studio">סטודיו</NavLink>
+            <NavLink to="/studio">הפקות</NavLink>
+            <NavLink to="/story">חדר כותבים</NavLink>
             <NavLink to="/jobs">משימות</NavLink>
             <NavLink to="/engines">מנועים</NavLink>
           </nav>
@@ -22,6 +24,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/studio" element={<Studio />} />
+            <Route path="/story" element={<StoryStudio />} />
             <Route path="/jobs" element={<Jobs />} />
             <Route path="/engines" element={<Engines />} />
           </Routes>
