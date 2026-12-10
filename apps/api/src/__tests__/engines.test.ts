@@ -58,7 +58,8 @@ describe('GET /api/v1/engines/:id/capabilities', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json<{ engine: string; features: string[] }>();
     expect(body.engine).toBe('story');
-    expect(body.features).toContain('generate-script');
+    expect(body.features).toContain('creative.story');
+    expect(body.features).toContain('creative.scene');
   });
 
   it('returns 404 for unknown engine', async () => {
