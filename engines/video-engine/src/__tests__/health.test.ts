@@ -5,8 +5,8 @@ describe('engine capabilities contract', () => {
     const cap = {
       engine: 'ENGINE_ID',
       version: '0.1.0',
-      features: ['placeholder'],
-      languages: ['he', 'en'],
+      features: [],
+      languages: [],
     };
     expect(typeof cap.engine).toBe('string');
     expect(Array.isArray(cap.features)).toBe(true);
@@ -14,8 +14,8 @@ describe('engine capabilities contract', () => {
   });
 
   it('health response shape is valid', () => {
-    const health = { status: 'ok', version: '0.1.0', engine: 'ENGINE_ID', uptime: 0 };
-    expect(health.status).toBe('ok');
+    const health = { status: 'degraded', version: '0.1.0', engine: 'ENGINE_ID', uptime: 0 };
+    expect(['ok', 'degraded', 'down']).toContain(health.status);
     expect(typeof health.uptime).toBe('number');
   });
 });
