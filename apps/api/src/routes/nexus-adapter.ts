@@ -99,7 +99,7 @@ export async function nexusAdapterRouter(app: FastifyInstance): Promise<void> {
       status,
       progress: terminal ? 100 : status === 'running' ? 50 : 0,
       progressMessage: status === 'queued' ? 'Waiting for a ZOULA worker' : status === 'running' ? 'Generating creative content' : null,
-      resultRef: status === 'completed' ? `/jobs/${job.id}/result` : null,
+      resultRef: status === 'completed' ? `zoula://jobs/${job.id}` : null,
       resultMetadata: status === 'completed' ? (job.output ?? null) : null,
       errorCode: status === 'failed' ? 'GENERATION_FAILED' : null,
       errorMessage: status === 'failed' ? (job.error ?? 'Generation failed') : null,
