@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   store: new Map<string, any>(),
-  enqueueJob: vi.fn(async () => {}),
-  cancelQueuedJob: vi.fn(async () => true),
+  enqueueJob: vi.fn(async (..._args: unknown[]) => {}),
+  cancelQueuedJob: vi.fn(async (..._args: unknown[]) => true),
   closeQueue: vi.fn(async () => {}),
 }));
 
