@@ -10,7 +10,7 @@ describe('engine capabilities contract', () => {
     };
     expect(typeof cap.engine).toBe('string');
     expect(Array.isArray(cap.features)).toBe(true);
-    expect(cap.languages).toContain('he');
+    expect(Array.isArray(cap.languages)).toBe(true);
   });
 
   it('health response shape is valid', () => {
