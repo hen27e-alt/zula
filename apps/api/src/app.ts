@@ -5,6 +5,7 @@ import { healthRouter } from './routes/health.js';
 import { jobsRouter } from './routes/jobs.js';
 import { enginesRouter } from './routes/engines.js';
 import { eventsRouter } from './routes/events.js';
+import { studioRouter } from './routes/studio.js';
 import { authMiddleware } from './middleware/auth.js';
 
 export async function buildApp() {
@@ -19,6 +20,7 @@ export async function buildApp() {
   await app.register(jobsRouter, { prefix: '/api/v1/jobs' });
   await app.register(enginesRouter, { prefix: '/api/v1/engines' });
   await app.register(eventsRouter, { prefix: '/api/v1/events' });
+  await app.register(studioRouter, { prefix: '/api/v1/studio' });
 
   return app;
 }
