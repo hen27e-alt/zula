@@ -1,0 +1,43 @@
+{
+  "_meta": {
+    "id": "image_edit_qwen",
+    "task": "image_edit",
+    "tasks": ["image_edit", "character_consistency"],
+    "engine": "image",
+    "title": "Edit an image, or put a reference character into a new scene (Qwen Image Edit 2509, Lightning 4 steps)",
+    "output": "image",
+    "quality": "high",
+    "models": [
+      ["diffusion_models", "qwen_image_edit_2509_fp8_e4m3fn.safetensors"],
+      ["text_encoders", "qwen_2.5_vl_7b_fp8_scaled.safetensors"],
+      ["vae", "qwen_image_vae.safetensors"],
+      ["loras", "Qwen-Image-Edit-2509-Lightning-4steps-V1.0-bf16.safetensors"]
+    ]
+  },
+  "_params": {
+    "prompt":     {"node": "20", "input": "prompt", "type": "string"},
+    "image":      {"node": "10", "input": "image", "type": "image"},
+    "ref2":       {"node": "12", "input": "image", "type": "image", "optional": true, "detach": [["20", "image2"], ["21", "image2"]]},
+    "ref3":       {"node": "13", "input": "image", "type": "image", "optional": true, "detach": [["20", "image3"], ["21", "image3"]]},
+    "megapixels": {"node": "11", "input": "megapixels", "type": "float", "min": 0.25, "max": 2.0},
+    "seed":       {"node": "23", "input": "seed", "type": "seed"},
+    "steps":      {"node": "23", "input": "steps", "type": "int", "min": 1, "max": 20},
+    "prefix":     {"node": "25", "input": "filename_prefix", "type": "string"}
+  },
+  "1":  {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_edit_2509_fp8_e4m3fn.safetensors", "weight_dtype": "default"}},
+  "2":  {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors", "type": "qwen_image", "device": "default"}},
+  "3":  {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_vae.safetensors"}},
+  "4":  {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": "Qwen-Image-Edit-2509-Lightning-4steps-V1.0-bf16.safetensors", "strength_model": 1.0}},
+  "5":  {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["4", 0], "shift": 3.0}},
+  "6":  {"class_type": "CFGNorm", "inputs": {"model": ["5", 0], "strength": 1.0}},
+  "10": {"class_type": "LoadImage", "inputs": {"image": "input.png"}},
+  "11": {"class_type": "ImageScaleToTotalPixels", "inputs": {"image": ["10", 0], "upscale_method": "lanczos", "megapixels": 1.0, "resolution_steps": 8}},
+  "12": {"class_type": "LoadImage", "inputs": {"image": "ref2.png"}},
+  "13": {"class_type": "LoadImage", "inputs": {"image": "ref3.png"}},
+  "20": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "vae": ["3", 0], "prompt": "make it night time", "image1": ["11", 0], "image2": ["12", 0], "image3": ["13", 0]}},
+  "21": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "vae": ["3", 0], "prompt": "", "image1": ["11", 0], "image2": ["12", 0], "image3": ["13", 0]}},
+  "22": {"class_type": "VAEEncode", "inputs": {"pixels": ["11", 0], "vae": ["3", 0]}},
+  "23": {"class_type": "KSampler", "inputs": {"model": ["6", 0], "positive": ["20", 0], "negative": ["21", 0], "latent_image": ["22", 0], "seed": 42, "steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+  "24": {"class_type": "VAEDecode", "inputs": {"samples": ["23", 0], "vae": ["3", 0]}},
+  "25": {"class_type": "SaveImage", "inputs": {"images": ["24", 0], "filename_prefix": "zula/qwen_edit"}}
+}
