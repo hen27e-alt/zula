@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+**/build
+**/.venv
+**/__pycache__
+**/.pytest_cache
+.env
+.env.*
+data
+**/data
+comfy_outputs
+**/comfy_outputs
+*.db
+*.log
