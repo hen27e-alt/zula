@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { EngineCapabilities, EngineId, HealthResponse } from '@zula/contracts';
 
 const ENGINE_REGISTRY: Record<EngineId, EngineCapabilities & { port: number }> = {
-  story:   { engine: 'story',   version: '0.1.0', port: 8000, features: ['generate-script','outline','dialogue','scene-breakdown'], languages: ['he','en'] },
+  story:   { engine: 'story',   version: '0.1.0', port: 8000, features: ['creative.story','creative.scene','creative.character','creative.dialogue'], languages: ['he','en'] },
   image:   { engine: 'image',   version: '0.1.0', port: 8001, features: ['text_to_image','image_edit'], languages: ['en'] },
   video:   { engine: 'video',   version: '0.1.0', port: 8002, features: ['text_to_video','image_to_video'], languages: ['en'] },
   voice:   { engine: 'voice',   version: '0.1.0', port: 8003, features: [], languages: [] },
