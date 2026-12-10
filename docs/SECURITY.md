@@ -1,41 +1,44 @@
-# ZULA — Security
+# ZOULA — Security
 
-## Authentication
+## API authentication
 
-- **API**: Bearer token via `ZULA_API_SECRET` env var. All routes except `/health` require it.
-- **Story engine**: No external auth (loopback only). Never expose port 8000 externally.
-- **Worker → Engine**: Internal HTTP on loopback. No auth needed.
+- Production startup requires `ZULA_API_SECRET` with at least 32 characters.
+- NEXUS adapter calls use `NEXUS_ENGINE_SECRET_ZOULA`; configure the same random secret in ZULA and NEXUS SERVER.
+- Worker callbacks use `ZULA_API_SECRET`.
+- Bearer tokens are compared using a constant-time comparison.
+- Health is public. NEXUS adapter routes require `X-Nexus-API-Version: 1.0`.
+- Browser UI calls are accepted from the configured local UI origin allowlist. Keep the web UI and API bound to loopback or a trusted private reverse proxy.
 
-## Secrets Management
+## Secrets
 
-| Secret | Env var | Notes |
-|--------|---------|-------|
-| API auth token | `ZULA_API_SECRET` | Min 32 chars in production |
-| OpenAI key | `OPENAI_API_KEY` | Never logged or returned |
-| Gemini key | `GEMINI_API_KEY` | Never logged or returned |
-
-**Rules:**
-- Never commit `.env` to Git (`.gitignore` enforces this).
-- Never log secret values — only log key names.
-- Never return secrets in API responses.
+- Provider keys remain server-side in environment variables.
+- Never expose keys in React/Vite build variables, API responses, logs, screenshots or committed files.
+- Never commit `.env`; rotate any secret that has been committed or shared.
+- Do not reuse the NEXUS engine secret as an OpenAI/Gemini provider key.
 
 ## Network
 
-- All services bind to `127.0.0.1` by default.
-- Never expose engine ports (8000–8006) directly to the internet.
-- For remote access: use Tailscale or a reverse proxy with TLS.
+- Compose publishes the API, web UI, Redis and local engine ports on loopback only.
+- Do not publish Redis or engine ports to the public internet.
+- ComfyUI is unauthenticated by default. It must be reachable only from trusted local/private services. Do not expose it publicly.
+- If ComfyUI runs on the host while ZULA engines run in Docker, configure the host bridge and firewall deliberately.
 
-## Trust Boundaries
+## File access
 
-```
-Internet → [Reverse proxy / Tailscale] → apps/api (auth check) → internal services
-```
+- Image input paths are resolved and constrained under `ZULA_INPUT_DIR`.
+- Generated outputs are written under the configured output directory.
+- Never accept arbitrary client-supplied host paths or allow the API to read outside the managed input root.
 
-Internal services (worker, engines) are never directly internet-reachable.
+## Job safety
 
-## Known Limitations (MVP)
+- Queue cancellation is supported only while a job is waiting. A job already claimed by a worker cannot be cancelled through the current API.
+- Worker execution concurrency is one to protect a single local GPU from overlapping ComfyUI jobs.
+- Engine placeholders return HTTP 501 instead of reporting fake successful output.
 
-- Job store is in-memory — no persistence between restarts.
-- No rate limiting per user (global rate limit only: 120 req/min).
-- No RBAC — single shared secret for all API access.
-- Worker–Redis connection is unauthenticated on localhost.
+## Known limitations
+
+- Browser UI access is local-origin based, not a multi-user identity/RBAC system.
+- SQLite is suitable for the current single-host deployment; multi-host production requires a coordinated database migration.
+- Redis ACL/TLS and per-user authorization are future hardening tasks.
+- ComfyUI itself has no auth in the current adapter contract.
+- Live external provider and ComfyUI calls are not part of the default CI suite.
