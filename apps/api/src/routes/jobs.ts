@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Job, JobStatus, CreateJobRequest, JobListResponse } from '@zula/contracts';
 import { createJob, getJob, listJobs, deleteJob, updateJobStatus } from '../db/store.js';
+import { cancelQueuedJob } from '../queue.js';
 import { emitJobEvent } from './events.js';
 import { enqueueJob } from '../queue.js';
 
@@ -53,6 +54,14 @@ export async function jobsRouter(app: FastifyInstance): Promise<void> {
   );
 
   app.delete<{ Params: { id: string } }>('/:id', async (req, reply) => {
+    const job = getJob(req.params.id);
+    if (!job) return reply.code(404).send({ error: 'Job not found' });
+    if (job.status === 'running') return reply.code(409).send({ error: 'Running jobs cannot be deleted' });
+    if (job.status === 'pending') {
+      const removed = await cancelQueuedJob(job.id);
+      if (!removed) return reply.code(409).send({ error: 'Job has already been claimed by a worker' });
+      updateJobStatus(job.id, 'cancelled');
+    }
     const deleted = deleteJob(req.params.id);
     if (!deleted) return reply.code(404).send({ error: 'Job not found' });
     return reply.code(204).send();
