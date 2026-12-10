@@ -1,6 +1,6 @@
 import type { EngineId } from './engines.js';
 
-export type JobStatus = 'pending' | 'running' | 'done' | 'failed';
+export type JobStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
 
 export interface Job {
   id: string;
