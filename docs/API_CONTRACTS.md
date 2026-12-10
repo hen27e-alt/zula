@@ -40,7 +40,7 @@ Endpoints:
 
 - `GET /health` — public health response.
 - `GET /capabilities` — `{ engineId: "zoula", version, capabilities: [...] }`.
-- `POST /jobs` — accepts `{ jobType, nexusJobId, payload }`, returns 202 `{ engineJobId, status: "queued" }`.
+- `POST /jobs` — accepts `{ jobType, payload, nexusJobId? , correlationId?, priority? }`, returns 202 `{ engineJobId, status: "queued" }`. It supports both the NEXUS SERVER `nexusJobId` form and the NEXUS Next.js `correlationId` form.
 - `GET /jobs/:id` — returns `engineJobId`, `status`, `progress`, `progressMessage`, `resultRef`, `errorCode`, `errorMessage`.
 - `GET /jobs/:id/result` — returns the persisted output after completion.
 - `DELETE /jobs/:id` — cancels queued jobs; running jobs return 409.
