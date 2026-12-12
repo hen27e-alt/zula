@@ -17,6 +17,9 @@
 
 ## Engine Health Contracts
 
+## ComfyUI Runtime
+See [COMFYUI_RUNTIME.md](./COMFYUI_RUNTIME.md) for installed models, verified workflow JSON, known errors, and generation times.
+
 Every engine must implement:
 
 ```
