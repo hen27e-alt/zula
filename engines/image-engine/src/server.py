@@ -1,18 +1,17 @@
 """ZULA Image Engine — FastAPI wrapper over zula_comfyui adapter."""
 from __future__ import annotations
 
+import datetime as dt
+import logging
 import os
 import time
-import asyncio
-import logging
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-
-from zula_comfyui import ComfyUIAdapter
 
 log = logging.getLogger("zula.image-engine")
 
@@ -20,16 +19,24 @@ HOST = os.environ.get("ENGINE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("IMAGE_ENGINE_PORT", "8001"))
 COMFY_URL = os.environ.get("COMFY_URL", "http://127.0.0.1:8188")
 
-_adapter: ComfyUIAdapter | None = None
+_adapter = None
 START = time.monotonic()
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _adapter
-    from zula_comfyui.client import ComfyClient
-    _adapter = ComfyUIAdapter(client=ComfyClient(base_url=COMFY_URL))
-    log.info("image-engine ready, ComfyUI=%s", COMFY_URL)
+    try:
+        from zula_comfyui import ComfyUIAdapter
+        from zula_comfyui.client import ComfyClient
+        _adapter = ComfyUIAdapter(client=ComfyClient(url=COMFY_URL))
+        log.info("image-engine ready, ComfyUI=%s", COMFY_URL)
+    except ImportError:
+        log.warning("zula_comfyui not installed — running in stub mode")
     yield
 
 
@@ -37,19 +44,21 @@ app = FastAPI(title="ZULA Image Engine", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
-def _adapter_or_raise() -> ComfyUIAdapter:
+def _adapter_or_raise():
     if _adapter is None:
-        raise HTTPException(503, "Engine not ready")
+        raise HTTPException(503, "Engine not ready — install zula_comfyui and restart")
     return _adapter
 
 
 @app.get("/health")
 def health():
-    a = _adapter_or_raise()
-    result = a.health("image")
-    status_code = 200 if result["status"] in ("ok", "degraded") else 503
-    from fastapi.responses import JSONResponse
-    return JSONResponse(content=result, status_code=status_code)
+    if _adapter is None:
+        return JSONResponse({"status": "down", "version": "0.1.0", "engine": "image",
+                             "uptime": int(time.monotonic() - START), "checked_at": _now(),
+                             "details": {"error": "zula_comfyui not installed"}}, status_code=503)
+    result = _adapter.health("image")
+    code = 200 if result["status"] in ("ok", "degraded") else 503
+    return JSONResponse(content=result, status_code=code)
 
 
 @app.get("/capabilities")
@@ -66,7 +75,16 @@ class ProcessRequest(BaseModel):
 
 @app.post("/process", status_code=202)
 def process(req: ProcessRequest):
-    job = _adapter_or_raise().submit("image", req.input)
+    adapter = _adapter_or_raise()
+    task = req.input.get("task", "text_to_image")
+    params = {k: v for k, v in req.input.items() if k not in ("task", "quality")}
+    images = {}
+    for key in ("image", "ref2", "ref3"):
+        if key in params and isinstance(params[key], str):
+            images[key] = params.pop(key)
+    job = adapter.submit(task, params=params, images=images or None,
+                         quality=req.input.get("quality"),
+                         context={"priority": req.priority})
     return job
 
 
@@ -78,6 +96,12 @@ def job_status(job_id: str):
     return result
 
 
+@app.delete("/jobs/{job_id}")
+def cancel_job(job_id: str):
+    return _adapter_or_raise().cancel(job_id)
+
+
 if __name__ == "__main__":
     import uvicorn
+    logging.basicConfig(level=logging.INFO)
     uvicorn.run("server:app", host=HOST, port=PORT, log_level="info")

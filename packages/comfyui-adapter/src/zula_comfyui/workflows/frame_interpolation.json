@@ -1,0 +1,23 @@
+{
+  "_meta": {
+    "id": "frame_interpolation",
+    "task": "video_enhancement",
+    "tasks": ["video_enhancement", "frame_interpolation"],
+    "engine": "video",
+    "title": "Frame interpolation — smooth video with RIFE (requires ComfyUI-Frame-Interpolation)",
+    "output": "video",
+    "quality": "high",
+    "models": []
+  },
+  "_params": {
+    "video":       {"node": "1", "input": "video", "type": "image"},
+    "multiplier":  {"node": "3", "input": "multiplier", "type": "int", "min": 2, "max": 4},
+    "fps":         {"node": "5", "input": "frame_rate", "type": "int", "min": 12, "max": 60},
+    "prefix":      {"node": "5", "input": "filename_prefix", "type": "string"}
+  },
+  "1":  {"class_type": "VHS_LoadVideo", "inputs": {"video": "input.mp4", "force_rate": 0, "force_size": "Disabled", "custom_width": 512, "custom_height": 512, "frame_load_cap": 0, "skip_first_frames": 0, "select_every_nth": 1}},
+  "2":  {"class_type": "GetImageSizeAndCount", "inputs": {"image": ["1", 0]}},
+  "3":  {"class_type": "RIFE VFI", "inputs": {"frames": ["1", 0], "multiplier": 2, "fast_mode": true, "ensemble": true, "scale_factor": 1.0, "clear_cache_after_n_frames": 10, "duplicates_optional": 0}},
+  "4":  {"class_type": "VHS_VideoCombine", "inputs": {"images": ["3", 0], "frame_rate": 24, "loop_count": 0, "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 18, "save_metadata": true, "pingpong": false, "save_output": true}},
+  "5":  {"class_type": "VHS_VideoCombine", "inputs": {"images": ["3", 0], "frame_rate": 24, "loop_count": 0, "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 18, "save_metadata": true, "pingpong": false, "save_output": true, "filename_prefix": "zula/rife"}}
+}

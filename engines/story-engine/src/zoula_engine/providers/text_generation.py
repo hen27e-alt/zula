@@ -1,4 +1,9 @@
-"""OpenAI and Gemini text-generation adapter."""
+"""OpenAI, Gemini, and Groq (free) text-generation adapter.
+
+ZOULA_PROVIDER=groq  → uses Groq free-tier API (default)
+ZOULA_PROVIDER=openai → uses OpenAI
+ZOULA_PROVIDER=gemini → uses Gemini via OpenAI-compatible endpoint
+"""
 
 from openai import OpenAI
 
@@ -14,6 +19,20 @@ class UnsupportedProvider(RuntimeError):
 
 
 def _client() -> tuple[OpenAI, str]:
+    if settings.provider == "groq":
+        if not settings.groq_api_key:
+            raise ProviderNotConfigured(
+                "GROQ_API_KEY is not configured. "
+                "Get a free key at https://console.groq.com and set GROQ_API_KEY in C:\\zula\\engines\\story-engine\\.env"
+            )
+        return (
+            OpenAI(
+                api_key=settings.groq_api_key,
+                base_url="https://api.groq.com/openai/v1",
+            ),
+            settings.groq_model,
+        )
+
     if settings.provider == "openai":
         if not settings.openai_api_key:
             raise ProviderNotConfigured("OPENAI_API_KEY is not configured")

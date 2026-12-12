@@ -1,0 +1,34 @@
+{
+  "_meta": {
+    "id": "animatediff_txt2vid",
+    "task": "text_to_video",
+    "tasks": ["text_to_video", "image_animation"],
+    "engine": "video",
+    "title": "Animate text prompt into video (AnimateDiff-Evolved, SD 1.5)",
+    "output": "video",
+    "quality": "draft",
+    "models": [
+      ["checkpoints", "realisticVisionV60B1_v51HyperVAE.safetensors"],
+      ["animatediff_models", "v3_sd15_mm.ckpt"]
+    ]
+  },
+  "_params": {
+    "prompt":   {"node": "2", "input": "text", "type": "string"},
+    "negative": {"node": "3", "input": "text", "type": "string"},
+    "width":    {"node": "4", "input": "width",  "type": "int", "min": 256, "max": 768, "step": 8},
+    "height":   {"node": "4", "input": "height", "type": "int", "min": 256, "max": 768, "step": 8},
+    "frames":   {"node": "4", "input": "batch_size", "type": "int", "min": 8, "max": 48, "step": 4},
+    "seed":     {"node": "5", "input": "seed",  "type": "seed"},
+    "steps":    {"node": "5", "input": "steps", "type": "int", "min": 10, "max": 30},
+    "prefix":   {"node": "9", "input": "filename_prefix", "type": "string"}
+  },
+  "1":  {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "realisticVisionV60B1_v51HyperVAE.safetensors"}},
+  "2":  {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": "cinematic scene, smooth camera motion, high quality"}},
+  "3":  {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": "blurry, watermark, bad quality, static, still"}},
+  "4":  {"class_type": "EmptyLatentImage", "inputs": {"width": 512, "height": 512, "batch_size": 16}},
+  "6":  {"class_type": "ADE_AnimateDiffLoaderWithContext", "inputs": {"model": ["1", 0], "motion_model": "v3_sd15_mm.ckpt", "beta_schedule": "autoselect", "motion_scale": 1.0}},
+  "5":  {"class_type": "KSampler", "inputs": {"model": ["6", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0], "seed": 42, "steps": 20, "cfg": 7.0, "sampler_name": "euler_ancestral", "scheduler": "karras", "denoise": 1.0}},
+  "7":  {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+  "8":  {"class_type": "VHS_VideoCombine", "inputs": {"images": ["7", 0], "frame_rate": 8, "loop_count": 0, "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 19, "save_metadata": true, "pingpong": false, "save_output": true}},
+  "9":  {"class_type": "SaveImage", "inputs": {"images": ["7", 0], "filename_prefix": "zula/animatediff"}}
+}
