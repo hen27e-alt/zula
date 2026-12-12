@@ -8,6 +8,7 @@ import { eventsRouter } from './routes/events.js';
 import { studioRouter } from './routes/studio.js';
 import { routingRouter } from './routes/routing.js';
 import { filmRouter } from './routes/film.js';
+import { comfyRouter } from './routes/comfyui.js';
 import { agentsRouter } from './routes/agents.js';
 import { authMiddleware } from './middleware/auth.js';
 
@@ -27,6 +28,7 @@ export async function buildApp() {
   await app.register(routingRouter, { prefix: '/api/v1/routing' });
   await app.register(filmRouter, { prefix: '/api/v1/film' });
   await app.register(agentsRouter, { prefix: '/api/v1/agents' });
+  await app.register(comfyRouter,  { prefix: '/api/v1/comfy' });
 
   return app;
 }
