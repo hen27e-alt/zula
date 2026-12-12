@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { CSSProperties } from 'react';
 
 type CreativeTask = 'story' | 'scene' | 'character' | 'dialogue';
 
@@ -10,17 +9,12 @@ interface ZulaJob {
   error?: string;
 }
 
-const TASKS: Array<{ value: CreativeTask; label: string }> = [
-  { value: 'story', label: 'כתיבת סיפור' },
-  { value: 'scene', label: 'כתיבת סצנה' },
-  { value: 'character', label: 'בניית דמות' },
-  { value: 'dialogue', label: 'כתיבת דיאלוג' },
+const TASKS: Array<{ value: CreativeTask; label: string; description: string; number: string }> = [
+  { value: 'story', label: 'פיתוח סיפור', description: 'רעיון, עולם, עלילה וקשת דרמטית', number: '01' },
+  { value: 'scene', label: 'כתיבת סצנה', description: 'פעולה, אווירה ודיאלוג קולנועי', number: '02' },
+  { value: 'character', label: 'בניית דמות', description: 'מניעים, סתירות, עבר וקול אישי', number: '03' },
+  { value: 'dialogue', label: 'דיאלוג', description: 'קול ייחודי וקצב דרמטי', number: '04' },
 ];
-
-const inputStyle: CSSProperties = {
-  width: '100%', boxSizing: 'border-box', background: '#111827', color: '#f8fafc',
-  border: '1px solid #334155', borderRadius: 10, padding: '0.8rem 0.9rem', fontSize: '0.95rem',
-};
 
 export function StoryStudio() {
   const [task, setTask] = useState<CreativeTask>('story');
@@ -32,6 +26,7 @@ export function StoryStudio() {
   const [status, setStatus] = useState('');
   const [result, setResult] = useState('');
   const [provider, setProvider] = useState('');
+  const selectedTask = TASKS.find(item => item.value === task) ?? TASKS[0];
 
   async function generate() {
     if (brief.trim().length < 3 || working) return;
@@ -46,15 +41,14 @@ export function StoryStudio() {
         body: JSON.stringify({
           engine: 'story',
           priority: 'normal',
-          input: { task, brief: brief.trim(), language, ...(genre ? { genre } : {}), ...(tone ? { tone } : {}) },
+          input: { task, brief: brief.trim(), language, ...(genre.trim() ? { genre: genre.trim() } : {}), ...(tone.trim() ? { tone: tone.trim() } : {}) },
         }),
       });
       if (!response.ok) throw new Error((await response.text()).slice(0, 300) || 'לא ניתן ליצור משימה');
       const created = await response.json() as ZulaJob;
-      setStatus('המשימה נכנסה לתור. ממתין לתוצאה...');
-
+      setStatus('המשימה נכנסה לתור ההפקה');
       for (let attempt = 0; attempt < 600; attempt += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await new Promise(resolve => setTimeout(resolve, 2000));
         const check = await fetch(`/api/v1/jobs/${encodeURIComponent(created.id)}`);
         if (!check.ok) throw new Error('לא ניתן לקרוא את מצב המשימה');
         const job = await check.json() as ZulaJob;
@@ -66,9 +60,9 @@ export function StoryStudio() {
         }
         if (job.status === 'failed') throw new Error(job.error ?? 'היצירה נכשלה');
         if (job.status === 'cancelled') throw new Error('המשימה בוטלה');
-        setStatus(job.status === 'running' ? 'ZOULA כותבת עכשיו...' : 'ממתין לתור...');
+        setStatus(job.status === 'running' ? 'מנוע הכתיבה עובד על התוכן...' : 'ממתין לתור ההפקה...');
       }
-      throw new Error('המשימה עדיין בתהליך. אפשר לבדוק אותה במסך המשימות.');
+      throw new Error('המשימה עדיין בתהליך. אפשר לבדוק אותה במסך תור ההפקה.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
     } finally {
@@ -77,75 +71,97 @@ export function StoryStudio() {
   }
 
   return (
-    <section style={{ direction: 'rtl', color: '#e5e7eb', maxWidth: 1100, margin: '0 auto' }}>
-      <header style={{ marginBottom: '1.5rem' }}>
-        <div style={{ color: '#38bdf8', fontSize: '0.8rem', letterSpacing: '0.12em', fontWeight: 700 }}>ZOULA CREATIVE ENGINE</div>
-        <h1 style={{ margin: '0.4rem 0', fontSize: '1.8rem', color: '#f8fafc' }}>חדר הכותבים</h1>
-        <p style={{ margin: 0, color: '#94a3b8' }}>פיתוח סיפורים, דמויות, סצנות ודיאלוגים בעברית ובאנגלית.</p>
-      </header>
+    <section className="writers-room" dir="rtl">
+      <div className="writers-heading">
+        <div>
+          <div className="eyebrow">ZOULA STORY DEPARTMENT / 01</div>
+          <h1>חדר הכותבים</h1>
+          <p>כאן בונים את העולם, את הדמויות ואת הסיפור שמחזיק את הסרט.</p>
+        </div>
+        <div className="writers-heading-meta"><span className="live-dot" /> סביבת פיתוח יצירתי</div>
+      </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.1fr) minmax(280px, 0.9fr)', gap: '1rem' }}>
-        <div style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 16, padding: '1.25rem' }}>
-          <label style={{ display: 'block', marginBottom: 8, color: '#cbd5e1' }}>סוג היצירה</label>
-          <select value={task} onChange={(e) => setTask(e.target.value as CreativeTask)} style={{ ...inputStyle, marginBottom: 16 }}>
-            {TASKS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
+      <div className="writers-intro">
+        <div className="writers-intro-copy">
+          <span className="writers-overline">FROM FIRST IDEA TO SCREENPLAY</span>
+          <h2>לפני שהמצלמה נדלקת,<br /><em>הסיפור צריך לחיות.</em></h2>
+          <p>פיתוח יצירתי עם מנוע AI, הקשר ברור ושליטה בתהליך. כל תוצאה היא בסיס לגרסה הבאה — לא דריסה של העבודה הקודמת.</p>
+        </div>
+        <div className="writers-intro-art" aria-hidden="true">
+          <div className="writers-orbit orbit-a" /><div className="writers-orbit orbit-b" />
+          <div className="writers-clapper"><span>ZOULA</span><small>STORY DEPARTMENT</small><i>SCENE 01 · TAKE 01</i></div>
+          <span className="writers-art-index">CREATIVE WORKSPACE / 2026</span>
+        </div>
+      </div>
 
-          <label style={{ display: 'block', marginBottom: 8, color: '#cbd5e1' }}>הבריף שלך</label>
-          <textarea
-            value={brief}
-            onChange={(e) => setBrief(e.target.value)}
-            rows={9}
-            maxLength={12000}
-            placeholder="תאר את הרעיון, הדמויות, הקונפליקט, העולם או הסצנה שאתה רוצה לפתח..."
-            style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.7, marginBottom: 16 }}
-          />
+      <div className="writers-workspace">
+        <div className="writers-form-panel">
+          <div className="writers-panel-heading">
+            <div><span className="eyebrow">CREATIVE BRIEF</span><h2>מה אנחנו יוצרים היום?</h2></div>
+            <span className="writers-step-count">שלב 01 / 04</span>
+          </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div>
-              <label style={{ display: 'block', marginBottom: 8, color: '#cbd5e1' }}>שפה</label>
-              <select value={language} onChange={(e) => setLanguage(e.target.value)} style={inputStyle}>
-                <option value="Hebrew">עברית</option>
-                <option value="English">English</option>
+          <div className="creative-task-grid" role="group" aria-label="סוג היצירה">
+            {TASKS.map(item => (
+              <button key={item.value} type="button" className={task === item.value ? 'creative-task selected' : 'creative-task'} onClick={() => setTask(item.value)} aria-pressed={task === item.value}>
+                <span className="creative-task-number">{item.number}</span>
+                <strong>{item.label}</strong>
+                <small>{item.description}</small>
+              </button>
+            ))}
+          </div>
+
+          <div className="writers-field">
+            <label htmlFor="creative-brief">הבריף היצירתי</label>
+            <span className="field-hint">תאר את הרעיון, הקונפליקט, העולם או הרגע שאתה רוצה לראות על המסך.</span>
+            <textarea id="creative-brief" value={brief} onChange={event => setBrief(event.target.value)} rows={8} maxLength={12000} placeholder="לדוגמה: מותחן פסיכולוגי שמתרחש בעיירה מבודדת. בלילה אחד, כל התושבים מקבלים הודעה שמנבאת את מותם..." />
+            <div className="textarea-footer"><span>הטקסט נשמר בעת יצירת המשימה</span><span>{brief.length.toLocaleString('he-IL')} / 12,000</span></div>
+          </div>
+
+          <div className="writers-options">
+            <div className="writers-field">
+              <label htmlFor="creative-language">שפת היצירה</label>
+              <select id="creative-language" value={language} onChange={event => setLanguage(event.target.value)}>
+                <option value="Hebrew">עברית</option><option value="English">English</option>
               </select>
             </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: 8, color: '#cbd5e1' }}>ז׳אנר</label>
-              <input value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="דרמה, מתח, קומדיה..." style={inputStyle} />
+            <div className="writers-field">
+              <label htmlFor="creative-genre">ז׳אנר</label>
+              <input id="creative-genre" value={genre} onChange={event => setGenre(event.target.value)} placeholder="דרמה, מתח, מדע בדיוני..." />
             </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: 8, color: '#cbd5e1' }}>טון</label>
-              <input value={tone} onChange={(e) => setTone(e.target.value)} placeholder="ריאליסטי, אפל, פיוטי..." style={inputStyle} />
+            <div className="writers-field">
+              <label htmlFor="creative-tone">שפה קולנועית / טון</label>
+              <input id="creative-tone" value={tone} onChange={event => setTone(event.target.value)} placeholder="ריאליסטי, אפל, פיוטי..." />
             </div>
           </div>
 
-          <button
-            onClick={() => void generate()}
-            disabled={working || brief.trim().length < 3}
-            style={{
-              marginTop: 18, width: '100%', border: 0, borderRadius: 10, padding: '0.9rem',
-              color: '#fff', fontWeight: 700, fontSize: '1rem',
-              background: working ? '#475569' : '#2563eb', cursor: working ? 'wait' : 'pointer',
-            }}
-          >
-            {working ? 'ZOULA עובדת...' : 'התחל יצירה'}
-          </button>
-          {status && <p role="status" style={{ color: result ? '#86efac' : '#93c5fd', marginBottom: 0 }}>{status}</p>}
+          <div className="writers-submit-row">
+            <div className="writers-submit-note"><span className="secure-mark">✦</span> התוצאה תיווצר באמצעות מנוע הכתיבה המחובר לשרת.</div>
+            <button className="writers-generate-button" type="button" onClick={() => void generate()} disabled={working || brief.trim().length < 3}>
+              {working ? <><span className="button-spinner" /> יוצר...</> : <>התחל פיתוח <span>←</span></>}
+            </button>
+          </div>
+          {status && <div className={result ? 'writers-status success' : 'writers-status'} role="status" aria-live="polite">{working && <span className="button-spinner" />}{status}</div>}
         </div>
 
-        <div style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 16, padding: '1.25rem', minHeight: 420 }}>
-          <h2 style={{ marginTop: 0, color: '#f8fafc', fontSize: '1.1rem' }}>תוצר הכתיבה</h2>
+        <aside className="writers-result-panel">
+          <div className="writers-result-top"><div><span className="eyebrow">OUTPUT / REVISION 01</span><h2>תוצר היצירה</h2></div><span className="output-mark">✧</span></div>
           {result ? (
-            <>
-              <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.9, color: '#e2e8f0', fontSize: '1rem' }}>{result}</div>
-              {provider && <p style={{ color: '#64748b', fontSize: '0.75rem', borderTop: '1px solid #334155', paddingTop: 12, marginTop: 20 }}>{provider}</p>}
-            </>
+            <div className="writers-result-content">
+              <div className="result-ready"><span /> טיוטה ראשונה מוכנה</div>
+              <div className="result-text">{result}</div>
+              {provider && <div className="result-provider">נוצר באמצעות: {provider}</div>}
+            </div>
           ) : (
-            <div style={{ color: '#64748b', minHeight: 320, display: 'grid', placeItems: 'center', textAlign: 'center', lineHeight: 1.8 }}>
-              התוצר שייווצר יופיע כאן.<br />העבודה נשמרת במערכת המשימות של ZOULA.
+            <div className="writers-empty-result">
+              <div className="empty-film-icon"><span /><span /><span /></div>
+              <strong>הסיפור הבא שלך מתחיל כאן</strong>
+              <p>לאחר יצירת המשימה, התוצאה תופיע באזור הזה. אפשר יהיה להמשיך ממנה לפיתוח ולגרסאות נוספות.</p>
+              <div className="result-meta-list"><span><i>01</i> רעיון ותוכן</span><span><i>02</i> פיתוח ודיוק</span><span><i>03</i> גרסה לאישור</span></div>
             </div>
           )}
-        </div>
+          <div className="writers-result-footer"><span>ZOULA CREATIVE ENGINE</span><span>{selectedTask.number} / 04</span></div>
+        </aside>
       </div>
     </section>
   );
