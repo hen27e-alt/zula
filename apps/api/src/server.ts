@@ -1,3 +1,7 @@
+try {
+  process.loadEnvFile(new URL('../.env', import.meta.url));
+} catch { /* no .env file — env vars must be set externally */ }
+
 import { buildApp } from './app.js';
 
 const host = process.env['API_HOST'] ?? '127.0.0.1';
