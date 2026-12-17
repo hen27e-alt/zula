@@ -7,7 +7,7 @@
 - Worker callbacks use `ZULA_API_SECRET`.
 - Bearer tokens are compared using a constant-time comparison.
 - Health is public. NEXUS adapter routes require `X-Nexus-API-Version: 1.0`.
-- Browser UI calls are accepted from the configured local UI origin allowlist. Keep the web UI and API bound to loopback or a trusted private reverse proxy.
+- `Origin` is never accepted as production authentication. Browser clients must use an authenticated same-origin backend-for-frontend/session; service-to-service calls use Bearer tokens. For local development only, `ZULA_ALLOW_TRUSTED_ORIGIN_AUTH=true` can temporarily retain the local-origin convenience. Never enable this flag in production.
 
 ## Secrets
 
@@ -37,7 +37,7 @@
 
 ## Known limitations
 
-- Browser UI access is local-origin based, not a multi-user identity/RBAC system.
+- A full user session and RBAC layer for browser access is not yet implemented; do not expose direct unauthenticated browser-to-API access in production.
 - SQLite is suitable for the current single-host deployment; multi-host production requires a coordinated database migration.
 - Redis ACL/TLS and per-user authorization are future hardening tasks.
 - ComfyUI itself has no auth in the current adapter contract.
