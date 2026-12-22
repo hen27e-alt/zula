@@ -1,22 +1,28 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg: #0f0f1a;
-  --surface: #1a1a2e;
-  --border: #2a2a4a;
-  --accent: #6c63ff;
-  --accent-dim: #4a44cc;
-  --text: #e8e8f0;
-  --text-muted: #8888aa;
-  --green: #4caf78;
-  --yellow: #f0b942;
-  --red: #e05555;
-  --radius: 10px;
+  /* OBSIDIAN SYSTEM — ZULA (Amber accent) */
+  --bg: #0A0A0B;
+  --bg2: #111113;
+  --surface: #18181B;
+  --border: #27272A;
+  --border-hi: #3F3F46;
+  /* ZULA accent: Amber */
+  --accent: #F59E0B;
+  --accent-dim: rgba(245,158,11,0.12);
+  --accent-glow: 0 0 16px rgba(245,158,11,0.35);
+  --text: #FAFAFA;
+  --text-muted: #A1A1AA;
+  --green: #22C55E;
+  --yellow: #F59E0B;
+  --red: #EF4444;
+  --radius: 8px;
+  --radius-lg: 12px;
   --gap: 1.25rem;
 }
 
 html { font-size: 16px; direction: rtl; }
-body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; }
+body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, -apple-system, sans-serif; min-height: 100vh; }
 
 .app { display: flex; flex-direction: column; min-height: 100vh; }
 
@@ -37,7 +43,7 @@ body { background: var(--bg); color: var(--text); font-family: system-ui, -apple
   font-size: 0.9rem;
 }
 .nav a:hover { color: var(--text); background: var(--border); }
-.nav a.active { color: var(--accent); background: rgba(108,99,255,0.12); }
+.nav a.active { color: var(--accent); background: var(--accent-dim); }
 
 .main { flex: 1; padding: var(--gap); max-width: 1100px; margin: 0 auto; width: 100%; }
 
