@@ -19,8 +19,7 @@ export async function jobsRouter(app: FastifyInstance): Promise<void> {
     return job;
   });
 
-  app.post<{ Body: CreateJobRequest; Reply: Job | { error: string } }>({
-    url: '/',
+  app.post<{ Body: CreateJobRequest; Reply: Job | { error: string } }>('/', {
     schema: {
       body: {
         type: 'object',
@@ -50,8 +49,7 @@ export async function jobsRouter(app: FastifyInstance): Promise<void> {
     return reply.code(202).send(job);
   });
 
-  app.patch<{ Params: { id: string }; Body: { status: string; result?: unknown } }>({
-    url: '/:id/status',
+  app.patch<{ Params: { id: string }; Body: { status: string; result?: unknown } }>('/:id/status', {
     schema: {
       params: { type: 'object', required: ['id'], properties: { id: { type: 'string', minLength: 1 } } },
       body: {
