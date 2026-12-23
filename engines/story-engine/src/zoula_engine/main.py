@@ -1,7 +1,9 @@
 """ZOULA HTTP API for structured creative generation."""
 
+import json
+
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from zoula_engine import __version__
 from zoula_engine.config import settings
@@ -10,28 +12,42 @@ from zoula_engine.providers.text_generation import (
     UnsupportedProvider,
     generate_text,
 )
+from zoula_engine.schemas import OUTPUT_MODELS
 
 app = FastAPI(
     title="ZOULA",
-    description="Independent creative writing and story engine",
+    description="Independent creative writing and story-development engine",
     version=__version__,
 )
 
 TASK_GUIDANCE = {
-    "story": "Write a compelling, coherent story with a clear beginning, development, and ending.",
-    "scene": "Write a vivid, playable dramatic scene with setting, action, and natural dialogue.",
-    "character": "Create a layered character with goals, motivation, contradictions, background, and voice.",
+    "story": "Develop a complete story with a compelling causal arc, beginning, middle and ending.",
+    "logline": "Write a precise, compelling professional logline with protagonist, objective, conflict and stakes.",
+    "synopsis": "Write a coherent synopsis with a clear ending and differentiated main characters.",
+    "treatment": "Write a cinematic treatment describing the complete experience and visual language.",
+    "outline": "Create a structured act outline with objectives, turning points and story beats.",
+    "beat_sheet": "Create a numbered beat sheet; every beat must change the plot or emotional state.",
+    "scene": "Write a playable dramatic scene with visual action, conflict and natural dialogue.",
+    "character": "Create a layered, psychologically coherent character with a distinct voice and arc.",
     "dialogue": "Write natural dialogue that reveals character and advances the situation.",
+    "series_bible": "Create a consistent series bible with world rules, characters, locations, timeline and canon facts.",
+    "screenplay": "Create a structured screenplay with stable scene IDs, headings, action and dialogue.",
 }
 
 
 class GenerationRequest(BaseModel):
-    task: str = Field(pattern="^(story|scene|character|dialogue)$")
+    task: str = Field(
+        pattern="^(story|logline|synopsis|treatment|outline|beat_sheet|scene|character|dialogue|series_bible|screenplay)$"
+    )
     brief: str = Field(min_length=3, max_length=12000)
     language: str = Field(default="Hebrew", max_length=40)
     genre: str | None = Field(default=None, max_length=100)
     tone: str | None = Field(default=None, max_length=100)
     context: str | None = Field(default=None, max_length=8000)
+    audience: str | None = Field(default=None, max_length=200)
+    format: str | None = Field(default=None, max_length=100)
+    target_duration: str | None = Field(default=None, max_length=100)
+    constraints: list[str] = Field(default_factory=list, max_length=30)
 
 
 @app.get("/health")
@@ -51,28 +67,28 @@ def capabilities() -> dict:
         "version": __version__,
         "provider": settings.provider,
         "capabilities": {
-            "creative.story": {"available": configured},
-            "creative.scene": {"available": configured},
-            "creative.character": {"available": configured},
-            "creative.dialogue": {"available": configured},
+            f"creative.{task}": {"available": configured, "output_schema": model.__name__}
+            for task, model in OUTPUT_MODELS.items()
         },
     }
 
 
 @app.post("/v1/generations")
 def create_generation(request: GenerationRequest) -> dict:
-    guidance = TASK_GUIDANCE[request.task]
+    output_model: type[BaseModel] = OUTPUT_MODELS[request.task]
     system_prompt = (
-        "You are ZOULA, a professional creative writing and story-development engine. "
-        "Follow the requested language exactly. For Hebrew, write fluent, natural, "
-        "high-quality Hebrew with correct right-to-left punctuation and phrasing. "
-        "Do not invent factual claims when the brief requests factual material. "
-        "Ask no questions; make reasonable creative choices and deliver a complete result. "
-        + guidance
+        "You are ZOULA, a professional creative development engine and experienced writers' room. "
+        "Follow the requested language exactly. For Hebrew, write fluent, natural, high-quality Hebrew. "
+        "Respect project canon and supplied constraints. Do not invent continuity facts that contradict context. "
+        "Return only a valid JSON object matching the required output structure. No markdown fences, "
+        "preface or commentary. Use complete, specific creative content rather than placeholders. "
+        "For Hebrew dialogue, use natural contemporary spoken Hebrew unless the brief specifies otherwise. "
+        + TASK_GUIDANCE[request.task]
     )
     parts = [
         f"Language: {request.language}",
         f"Task: {request.task}",
+        f"Required JSON schema model: {output_model.__name__}",
         f"Creative brief: {request.brief}",
     ]
     if request.genre:
@@ -80,9 +96,22 @@ def create_generation(request: GenerationRequest) -> dict:
     if request.tone:
         parts.append(f"Tone: {request.tone}")
     if request.context:
-        parts.append(f"Additional context: {request.context}")
+        parts.append(f"Project context and canon: {request.context}")
+    if request.audience:
+        parts.append(f"Target audience: {request.audience}")
+    if request.format:
+        parts.append(f"Production format: {request.format}")
+    if request.target_duration:
+        parts.append(f"Target duration: {request.target_duration}")
+    if request.constraints:
+        parts.append("Constraints:\n- " + "\n- ".join(request.constraints))
+    parts.append(
+        "The JSON object must contain all required fields. Use empty arrays only when a list is genuinely not applicable. "
+        "Do not omit required narrative details."
+    )
+
     try:
-        result = generate_text(system_prompt, "\n\n".join(parts))
+        result = generate_text(system_prompt, "\n\n".join(parts), json_mode=True)
     except ProviderNotConfigured:
         raise HTTPException(status_code=503, detail={"code": "provider_not_configured", "message": "Configure the API key for the selected ZOULA provider on the server."})
     except UnsupportedProvider:
@@ -90,10 +119,29 @@ def create_generation(request: GenerationRequest) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=502, detail={"code": "generation_failed", "message": "The selected model provider could not complete the generation."}) from exc
 
+    raw_text = result.get("text", "")
+    try:
+        structured = output_model.model_validate_json(raw_text)
+    except (ValidationError, ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "code": "invalid_structured_output",
+                "message": "The model response did not satisfy the required creative document schema.",
+                "schema": output_model.__name__,
+            },
+        ) from exc
+
+    structured_data = structured.model_dump(mode="json")
+    content = json.dumps(structured_data, ensure_ascii=False, indent=2)
     return {
         "service": "zoula",
         "task": request.task,
         "language": request.language,
-        "content": result.get("text", ""),
-        **result,
+        "content": content,
+        "structured": structured_data,
+        "schema": output_model.__name__,
+        "schema_version": "1.0",
+        "provider": result.get("provider", settings.provider),
+        "model": result.get("model"),
     }
