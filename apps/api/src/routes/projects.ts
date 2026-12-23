@@ -1,10 +1,12 @@
 import type { FastifyInstance } from 'fastify';
-import type { CreateCreativeDocumentRequest, CreateCreativeProjectRequest } from '@zula/contracts';
+import type { CreateCreativeDocumentRequest, CreateCreativeDocumentVersionRequest, CreateCreativeProjectRequest } from '@zula/contracts';
 import {
   createCreativeDocument,
   createCreativeProject,
   getCreativeProjectForUser,
   listCreativeDocumentsForUser,
+  createCreativeDocumentVersion,
+  listCreativeDocumentVersions,
   listCreativeProjectsForUser,
 } from '../db/store.js';
 
@@ -97,4 +99,65 @@ export async function projectsRouter(app: FastifyInstance): Promise<void> {
       return reply.code(404).send({ error: 'Project not found' });
     }
   });
+
+  app.get<{ Params: { id: string; documentId: string } }>(
+    '/:id/documents/:documentId/versions',
+    async (req, reply) => {
+      if (!req.authPrincipal) return reply.code(401).send({ error: 'Authentication required' });
+      try {
+        return {
+          versions: listCreativeDocumentVersions(
+            req.params.id,
+            req.params.documentId,
+            req.authPrincipal.user_id,
+          ),
+        };
+      } catch {
+        return reply.code(404).send({ error: 'Document not found' });
+      }
+    },
+  );
+
+  app.post<{ Params: { id: string; documentId: string }; Body: CreateCreativeDocumentVersionRequest }>(
+    '/:id/documents/:documentId/versions',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['id', 'documentId'],
+          properties: {
+            id: { type: 'string', minLength: 1 },
+            documentId: { type: 'string', minLength: 1 },
+          },
+        },
+        body: {
+          type: 'object',
+          required: ['content'],
+          additionalProperties: false,
+          properties: {
+            content: { type: 'object', additionalProperties: true },
+            content_text: { type: 'string', maxLength: 100000 },
+            source: { type: 'string', enum: ['human', 'ai', 'import'] },
+            generation_id: { type: 'string', maxLength: 128 },
+          },
+        },
+      },
+    },
+    async (req, reply) => {
+      if (!req.authPrincipal) return reply.code(401).send({ error: 'Authentication required' });
+      try {
+        return reply.code(201).send(
+          createCreativeDocumentVersion(
+            req.params.id,
+            req.params.documentId,
+            req.authPrincipal.user_id,
+            req.body,
+          ),
+        );
+      } catch {
+        return reply.code(404).send({ error: 'Document not found' });
+      }
+    },
+  );
+
 }
