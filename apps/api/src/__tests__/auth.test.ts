@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { createHash } from 'node:crypto';
+
+vi.mock('../db/store.js', () => ({
+  getAuthPrincipalByTokenHash: vi.fn(),
+  getSessionCsrfHash: vi.fn(),
+}));
+
+import { getAuthPrincipalByTokenHash, getSessionCsrfHash } from '../db/store.js';
 import { authMiddleware } from '../middleware/auth.js';
 
 afterEach(() => {
@@ -63,6 +71,54 @@ describe('service authentication', () => {
       accepted,
     );
     expect(accepted.code).not.toHaveBeenCalled();
+  });
+
+  it('accepts a valid browser session with matching CSRF cookie and header', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const principal = {
+      user_id: 'user-1',
+      email: 'owner@example.test',
+      display_name: 'Owner',
+      session_id: 'session-1',
+      workspace_memberships: [],
+    };
+    vi.mocked(getAuthPrincipalByTokenHash).mockReturnValue(principal);
+    vi.mocked(getSessionCsrfHash).mockReturnValue(
+      createHash('sha256').update('csrf-token').digest('hex'),
+    );
+
+    const req = request({
+      cookie: 'zoula_session=session-token; zoula_csrf=csrf-token',
+      'x-csrf-token': 'csrf-token',
+    });
+    const res = reply();
+    await authMiddleware(req, res);
+
+    expect(res.code).not.toHaveBeenCalled();
+    expect((req as FastifyRequest & { authPrincipal?: typeof principal }).authPrincipal).toEqual(principal);
+  });
+
+  it('rejects a browser mutation without valid CSRF proof', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.mocked(getAuthPrincipalByTokenHash).mockReturnValue({
+      user_id: 'user-1',
+      email: 'owner@example.test',
+      display_name: 'Owner',
+      session_id: 'session-1',
+      workspace_memberships: [],
+    });
+    vi.mocked(getSessionCsrfHash).mockReturnValue(
+      createHash('sha256').update('csrf-token').digest('hex'),
+    );
+
+    const res = reply();
+    await authMiddleware(request({
+      cookie: 'zoula_session=session-token; zoula_csrf=csrf-token',
+      'x-csrf-token': 'wrong-token',
+    }), res);
+
+    expect(res.code).toHaveBeenCalledWith(403);
+    expect(res.send).toHaveBeenCalledWith({ error: 'CSRF validation failed' });
   });
 
   it('keeps health public', async () => {
