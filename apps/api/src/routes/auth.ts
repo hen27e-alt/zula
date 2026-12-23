@@ -84,6 +84,7 @@ export async function authRouter(app: FastifyInstance): Promise<void> {
   app.post<{
     Body: { email: string; display_name: string; password: string; workspace_name: string };
   }>('/bootstrap', {
+    config: { rateLimit: { max: 5, timeWindow: '1 hour' } },
     schema: {
       body: {
         type: 'object',
@@ -131,6 +132,7 @@ export async function authRouter(app: FastifyInstance): Promise<void> {
   });
 
   app.post<{ Body: { email: string; password: string } }>('/login', {
+    config: { rateLimit: { max: 10, timeWindow: '15 minutes' } },
     schema: {
       body: {
         type: 'object',
