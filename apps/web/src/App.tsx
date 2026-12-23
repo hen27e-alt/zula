@@ -5,9 +5,11 @@ import { Jobs } from './pages/Jobs.js';
 import { Engines } from './pages/Engines.js';
 import Studio from './pages/Studio.js';
 import { StoryStudio } from './pages/StoryStudio.js';
+import { AuthGate } from './pages/AuthGate.js';
 
 export function App() {
   return (
+    <AuthGate>
     <BrowserRouter>
       <div className="app">
         <header className="header">
@@ -31,5 +33,6 @@ export function App() {
         </main>
       </div>
     </BrowserRouter>
+    </AuthGate>
   );
 }
