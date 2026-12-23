@@ -777,7 +777,8 @@ export function getProductionJobForUser(jobId: string, userId: string) {
   const row = db().prepare(
     `SELECT j.* FROM production_jobs j
      JOIN workspace_memberships m ON m.workspace_id = j.workspace_id
-     WHERE j.id = ? AND m.user_id = ? AND m.status = 'active'`
+     JOIN workspaces w ON w.id = j.workspace_id
+     WHERE j.id = ? AND m.user_id = ? AND m.status = 'active' AND w.status = 'active'`
   ).get(jobId, userId) as Record<string, unknown> | undefined;
   if (!row) return null;
   return getOrchestrationJob(db(), jobId);
