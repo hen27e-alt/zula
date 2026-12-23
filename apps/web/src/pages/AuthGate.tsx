@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode, type CSSProperties } from 'react';
 import { apiFetch } from '../lib/api.js';
 
 interface AuthUser {
@@ -9,7 +9,7 @@ interface AuthUser {
 
 type Mode = 'checking' | 'login' | 'bootstrap' | 'ready';
 
-const panel: React.CSSProperties = {
+const panel: CSSProperties = {
   width: 'min(460px, calc(100vw - 32px))',
   margin: '10vh auto',
   padding: '32px',
@@ -21,7 +21,7 @@ const panel: React.CSSProperties = {
   direction: 'rtl',
 };
 
-const field: React.CSSProperties = {
+const field: CSSProperties = {
   width: '100%',
   boxSizing: 'border-box',
   padding: '12px 14px',
