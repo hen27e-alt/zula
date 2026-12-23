@@ -12,6 +12,7 @@ import {
   failProductionAttempt as failOrchestrationAttempt,
   getProductionJob as getOrchestrationJob,
   getJobAttempts as getOrchestrationAttempts,
+  listProductionJobsForUser as listOrchestrationJobsForUser,
   recoverExpiredProductionLeases as recoverOrchestrationLeases,
   listPendingJobOutbox as listOrchestrationOutbox,
   markJobOutboxDispatched as markOrchestrationOutboxDispatched,
@@ -806,4 +807,8 @@ export function markProductionOutboxDispatched(id: string) {
 
 export function markProductionOutboxFailed(id: string, error: string, retryAt: string) {
   return markOrchestrationOutboxFailed(db(), id, error, retryAt);
+}
+
+export function listProductionJobsForUser(userId: string) {
+  return listOrchestrationJobsForUser(db(), userId);
 }
