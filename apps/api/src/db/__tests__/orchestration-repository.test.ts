@@ -134,6 +134,37 @@ describe('durable production job orchestration', () => {
     expect(getJobAttempts(database, created.job.id)[0]?.status).toBe('lease_expired');
   });
 
+  it('requires a ready project artifact before completing a media job', () => {
+    const mediaRequest = {
+      ...request,
+      engine: 'video' as const,
+      operation: 'video.generate',
+      idempotency_key: 'video-request-1',
+    };
+    const created = createProductionJob(database, mediaRequest, 'user-1');
+    const claimed = claimNextProductionJob(database, 'worker-video', 30000)!;
+    expect(startProductionAttempt(
+      database, created.job.id, claimed.attempt.id, claimed.lease_token, claimed.attempt.lease_epoch,
+    )).toBe(true);
+
+    expect(() => completeProductionAttempt(
+      database, created.job.id, claimed.attempt.id, claimed.lease_token, claimed.attempt.lease_epoch, [],
+    )).toThrow('ARTIFACTS_REQUIRED');
+
+    database.prepare(
+      `INSERT INTO artifacts
+       (id,workspace_id,project_id,kind,status,storage_key,file_name,mime_type,byte_size,sha256,created_by,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
+    ).run('artifact-1', 'workspace-1', 'project-1', 'video', 'ready',
+      'projects/project-1/video.mp4', 'video.mp4', 'video/mp4', 1024, 'a'.repeat(64), 'user-1', now);
+
+    expect(completeProductionAttempt(
+      database, created.job.id, claimed.attempt.id, claimed.lease_token,
+      claimed.attempt.lease_epoch, ['artifact-1'], { status: 'ready' },
+    )).toBe(true);
+    expect(getProductionJob(database, created.job.id)?.output_artifact_ids).toEqual(['artifact-1']);
+  });
+
   it('cancels only a queued job', () => {
     const created = createProductionJob(database, request, 'user-1');
     expect(cancelQueuedProductionJob(database, created.job.id)).toBe(true);
