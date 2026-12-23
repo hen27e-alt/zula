@@ -6,7 +6,6 @@ import {
   failProductionJobAttempt,
   getProductionJobAttempts,
   getProductionJobForUser,
-  getProductionJobById,
   listProductionJobsForUser,
   heartbeatProductionJobAttempt,
   startProductionJobAttempt,
