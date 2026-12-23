@@ -69,7 +69,7 @@ describe('local authentication routes', () => {
     expect(response.statusCode).toBe(201);
     expect(createLocalOwner).toHaveBeenCalledTimes(1);
     expect(createAuthSession).toHaveBeenCalledTimes(1);
-    const cookies = response.headers['set-cookie'];
+    const cookies = (response.headers['set-cookie'] as string[]).join(';');
     expect(cookies).toContain('zoula_session=');
     expect(cookies).toContain('HttpOnly');
     expect(cookies).toContain('Secure');
@@ -126,7 +126,7 @@ describe('local authentication routes', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(createAuthSession).toHaveBeenCalledTimes(1);
-    expect(response.headers['set-cookie']).toContain('zoula_session=');
+    expect((response.headers['set-cookie'] as string[]).join(';')).toContain('zoula_session=');
   });
 
   it('rejects invalid login credentials', async () => {
@@ -145,6 +145,6 @@ describe('local authentication routes', () => {
       url: '/api/v1/auth/logout',
     });
     expect(response.statusCode).toBe(204);
-    expect(response.headers['set-cookie']).toContain('Max-Age=0');
+    expect((response.headers['set-cookie'] as string[]).join(';')).toContain('Max-Age=0');
   });
 });
