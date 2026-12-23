@@ -1,165 +1,210 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { FolderOpen, Plus, Trash2, Film, Tv, ChevronLeft, Calendar } from 'lucide-react';
+import type { Project, CreateProjectRequest } from '@zula/contracts';
 
-interface Project {
-  id: string;
-  title: string;
-  type: string;
-  status: string;
-  language: string;
-  genre?: string;
-  logline?: string;
-  created_at: string;
-}
+const STATUS_BADGE: Record<string, string> = {
+  development: 'badge-blue',
+  pre_production: 'badge-gold',
+  production: 'badge-green',
+  post_production: 'badge-violet',
+  completed: 'badge-muted',
+};
 
-const card: React.CSSProperties = {
-  background: '#172033', border: '1px solid #29364d', borderRadius: 14, padding: '1.1rem 1.25rem',
-  cursor: 'pointer', transition: 'border-color .15s',
+const STATUS_LABEL: Record<string, string> = {
+  development: 'פיתוח',
+  pre_production: 'פרה-פרודקשן',
+  production: 'הפקה',
+  post_production: 'פוסט',
+  completed: 'הושלם',
 };
-const inp: React.CSSProperties = {
-  width: '100%', boxSizing: 'border-box', background: '#111827', color: '#f8fafc',
-  border: '1px solid #334155', borderRadius: 9, padding: '0.7rem 0.9rem', fontSize: '0.9rem',
-};
-const badge = (status: string): React.CSSProperties => ({
-  display: 'inline-block', padding: '2px 10px', borderRadius: 20, fontSize: '0.72rem',
-  fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
-  background: status === 'production' ? '#16a34a33' : status === 'development' ? '#1d4ed833' : '#475569',
-  color: status === 'production' ? '#86efac' : status === 'development' ? '#93c5fd' : '#94a3b8',
-});
 
 export function Projects() {
   const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading,  setLoading]  = useState(true);
   const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState('series');
-  const [language, setLanguage] = useState('he');
-  const [genre, setGenre] = useState('');
-  const [logline, setLogline] = useState('');
-  const [err, setErr] = useState('');
-  const navigate = useNavigate();
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState<Partial<CreateProjectRequest>>({
+    title: '', language: 'he',
+  });
 
-  const load = useCallback(async () => {
+  async function load() {
     setLoading(true);
-    try {
-      const res = await fetch('/api/v1/projects');
-      if (res.ok) setProjects(await res.json() as Project[]);
-    } finally { setLoading(false); }
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
-
-  async function createProject() {
-    if (!title.trim()) return;
-    setErr('');
-    const res = await fetch('/api/v1/projects', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: title.trim(), type, language, genre: genre.trim() || undefined, logline: logline.trim() || undefined }),
-    });
-    if (!res.ok) { setErr('שגיאה ביצירת פרויקט'); return; }
-    const p = await res.json() as Project;
-    setCreating(false);
-    setTitle(''); setGenre(''); setLogline('');
-    navigate(`/projects/${p.id}`);
+    const r = await fetch('/api/v1/projects');
+    if (r.ok) setProjects(await r.json() as Project[]);
+    setLoading(false);
   }
 
-  async function deleteProject(id: string, e: React.MouseEvent) {
-    e.stopPropagation();
+  useEffect(() => { load(); }, []);
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.title?.trim()) return;
+    setCreating(true);
+    const r = await fetch('/api/v1/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form),
+    });
+    if (r.ok) { setForm({ title: '', language: 'he' }); setShowForm(false); await load(); }
+    setCreating(false);
+  }
+
+  async function remove(id: string) {
     if (!confirm('למחוק פרויקט זה?')) return;
     await fetch(`/api/v1/projects/${id}`, { method: 'DELETE' });
-    setProjects((prev) => prev.filter((p) => p.id !== id));
+    await load();
   }
 
   return (
-    <section style={{ direction: 'rtl', color: '#e5e7eb', maxWidth: 1100, margin: '0 auto' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-        <div>
-          <div style={{ color: '#38bdf8', fontSize: '0.78rem', letterSpacing: '0.12em', fontWeight: 700 }}>ZOULA STUDIO</div>
-          <h1 style={{ margin: '0.3rem 0 0', fontSize: '1.8rem', color: '#f8fafc' }}>הפרויקטים שלי</h1>
+    <div className="page">
+      <div className="page-header">
+        <div className="page-header-left">
+          <span className="eyebrow"><FolderOpen size={12} /> ספריית פרויקטים</span>
+          <h1 className="page-title">פרויקטים</h1>
+          <p className="page-desc">ניהול כל הפרויקטים הקולנועיים שלך</p>
         </div>
-        <button
-          onClick={() => setCreating(true)}
-          style={{ background: '#2563eb', color: '#fff', border: 0, borderRadius: 10, padding: '0.7rem 1.4rem', fontWeight: 700, cursor: 'pointer', fontSize: '0.95rem' }}
-        >
-          + פרויקט חדש
+        <button className="btn btn-primary" onClick={() => setShowForm(v => !v)}>
+          <Plus size={15} />
+          פרויקט חדש
         </button>
-      </header>
+      </div>
 
-      {creating && (
-        <div style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 14, padding: '1.4rem', marginBottom: '1.5rem' }}>
-          <h2 style={{ marginTop: 0, color: '#f8fafc' }}>פרויקט חדש</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
-            <div>
-              <label style={{ display: 'block', marginBottom: 6, color: '#cbd5e1', fontSize: '0.85rem' }}>שם הפרויקט *</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="שם הסדרה / הסרט" style={inp} />
-            </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: 6, color: '#cbd5e1', fontSize: '0.85rem' }}>סוג</label>
-              <select value={type} onChange={(e) => setType(e.target.value)} style={inp}>
-                <option value="series">סדרה</option>
-                <option value="film">סרט</option>
-                <option value="short">סרט קצר</option>
-                <option value="commercial">פרסומת</option>
-                <option value="clip">קליפ</option>
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: 6, color: '#cbd5e1', fontSize: '0.85rem' }}>שפה</label>
-              <select value={language} onChange={(e) => setLanguage(e.target.value)} style={inp}>
-                <option value="he">עברית</option>
-                <option value="en">English</option>
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: 6, color: '#cbd5e1', fontSize: '0.85rem' }}>ז׳אנר</label>
-              <input value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="דרמה, מתח, קומדיה..." style={inp} />
-            </div>
+      {/* Create form */}
+      {showForm && (
+        <div className="card card-gold" style={{ marginBottom: '1.5rem' }}>
+          <div style={{ marginBottom: '1rem' }}>
+            <span className="section-title"><Plus size={14} />פרויקט חדש</span>
           </div>
-          <label style={{ display: 'block', marginBottom: 6, color: '#cbd5e1', fontSize: '0.85rem' }}>Logline (משפט תקציר)</label>
-          <textarea value={logline} onChange={(e) => setLogline(e.target.value)} rows={2} placeholder="תאר את הפרויקט במשפט אחד..." style={{ ...inp, resize: 'vertical', marginBottom: 14 }} />
-          {err && <p style={{ color: '#f87171', margin: '0 0 10px' }}>{err}</p>}
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={() => void createProject()} disabled={!title.trim()} style={{ background: '#2563eb', color: '#fff', border: 0, borderRadius: 9, padding: '0.65rem 1.3rem', fontWeight: 700, cursor: 'pointer' }}>
-              צור פרויקט
-            </button>
-            <button onClick={() => setCreating(false)} style={{ background: 'transparent', color: '#94a3b8', border: '1px solid #334155', borderRadius: 9, padding: '0.65rem 1rem', cursor: 'pointer' }}>
-              ביטול
-            </button>
-          </div>
+          <form onSubmit={create}>
+            <div className="grid-3" style={{ gap: '0.75rem', marginBottom: '1rem' }}>
+              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                <label className="form-label">שם הפרויקט *</label>
+                <input
+                  className="form-input"
+                  value={form.title ?? ''}
+                  onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                  placeholder="למשל: סרט הקיץ 2026"
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">שפה</label>
+                <select
+                  className="form-select"
+                  value={form.language ?? 'he'}
+                  onChange={e => setForm(f => ({ ...f, language: e.target.value }))}
+                >
+                  <option value="he">עברית</option>
+                  <option value="en">English</option>
+                  <option value="ar">عربي</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">ז'אנר</label>
+                <input
+                  className="form-input"
+                  value={form.genre ?? ''}
+                  onChange={e => setForm(f => ({ ...f, genre: e.target.value }))}
+                  placeholder="דרמה, קומדיה..."
+                />
+              </div>
+              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                <label className="form-label">תיאור</label>
+                <textarea
+                  className="form-textarea"
+                  value={form.logline ?? ''}
+                  onChange={e => setForm(f => ({ ...f, logline: e.target.value }))}
+                  placeholder="תיאור קצר של הפרויקט..."
+                  rows={2}
+                />
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>ביטול</button>
+              <button type="submit" className="btn btn-primary" disabled={creating}>
+                {creating ? <span className="spinner" style={{ width: 14, height: 14 }} /> : <Plus size={14} />}
+                צור פרויקט
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
+      {/* Projects grid */}
       {loading ? (
-        <p style={{ color: '#64748b' }}>טוען פרויקטים...</p>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
+          <span className="spinner" style={{ width: 32, height: 32 }} />
+        </div>
       ) : projects.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '3rem', color: '#64748b' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🎬</div>
-          <p>עדיין אין פרויקטים. לחץ על ״+ פרויקט חדש״ כדי להתחיל.</p>
+        <div className="card">
+          <div className="empty-state">
+            <div className="empty-icon"><FolderOpen size={26} /></div>
+            <div className="empty-title">אין פרויקטים עדיין</div>
+            <div className="empty-desc">צור את הפרויקט הקולנועי הראשון שלך</div>
+            <button className="btn btn-primary" onClick={() => setShowForm(true)}>
+              <Plus size={14} /> פרויקט חדש
+            </button>
+          </div>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
-          {projects.map((p) => (
-            <div key={p.id} style={card} onClick={() => navigate(`/projects/${p.id}`)}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#f1f5f9' }}>{p.title}</h3>
-                <button
-                  onClick={(e) => void deleteProject(p.id, e)}
-                  style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '1rem', padding: '0 4px', lineHeight: 1 }}
-                  title="מחק"
-                >×</button>
+        <div className="grid-auto">
+          {projects.map(p => (
+            <div key={p.id} className="card card-interactive" style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {/* Status */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--gold)' }}>
+                  <Film size={16} />
+                  <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                    {p.language ?? 'he'}
+                  </span>
+                </div>
+                <span className={`badge ${STATUS_BADGE[p.status] ?? 'badge-muted'}`}>
+                  {STATUS_LABEL[p.status] ?? p.status}
+                </span>
               </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                <span style={badge(p.status)}>{p.status}</span>
-                <span style={{ ...badge(''), background: '#1e293b' }}>{p.type}</span>
-                {p.genre && <span style={{ ...badge(''), background: '#1e293b' }}>{p.genre}</span>}
+
+              <div>
+                <Link to={`/projects/${p.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text)', marginBottom: '0.3rem', letterSpacing: '-0.01em' }}>
+                    {p.title}
+                  </div>
+                </Link>
+                {p.logline && (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {p.logline}
+                  </div>
+                )}
               </div>
-              {p.logline && <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.85rem', lineHeight: 1.5 }}>{p.logline}</p>}
-              <p style={{ margin: '8px 0 0', color: '#475569', fontSize: '0.75rem' }}>{new Date(p.created_at).toLocaleDateString('he-IL')}</p>
+
+              {p.genre && (
+                <span className="badge badge-muted" style={{ alignSelf: 'flex-start' }}>{p.genre}</span>
+              )}
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '0.5rem', borderTop: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: 11, color: 'var(--text-muted)' }}>
+                  <Calendar size={11} />
+                  {new Date(p.created_at).toLocaleDateString('he-IL')}
+                </div>
+                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <button
+                    className="btn-icon"
+                    onClick={() => remove(p.id)}
+                    title="מחק פרויקט"
+                    style={{ color: 'var(--red)', borderColor: 'rgba(239,68,68,0.15)' }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                  <Link to={`/projects/${p.id}`} className="btn btn-secondary btn-sm">
+                    <ChevronLeft size={13} />
+                    פתח
+                  </Link>
+                </div>
+              </div>
             </div>
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }
