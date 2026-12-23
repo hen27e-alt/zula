@@ -1,6 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 const API = '';
+
+// ---- ComfyUI types ----
+interface ProduceJob {
+  job_id: string;
+  status: 'pending' | 'running' | 'done' | 'error';
+  progress: number;
+  outputs: string[];
+  prompt?: string;
+  workflow?: string;
+  workflow_used?: string;
+  created_at?: string;
+}
+interface ComfyHealth { online: boolean; gpu?: string; vram_free?: number; }
 
 type CampaignStatus = 'brief' | 'concept' | 'pre_production' | 'production' | 'post_production' | 'review' | 'approved' | 'delivered' | 'archived';
 type StudioRole = 'account_manager' | 'creative_director' | 'art_director' | 'copywriter' | 'director' | 'producer' | 'dop' | 'editor' | 'motion_designer' | 'sound_designer' | 'production_coordinator' | 'talent' | 'client';
@@ -36,7 +49,7 @@ const ROLE_ICON: Record<StudioRole, string> = {
 };
 
 export default function Studio() {
-  const [tab, setTab] = useState<'campaigns' | 'team'>('campaigns');
+  const [tab, setTab] = useState<'campaigns' | 'team' | 'produce'>('produce');
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,6 +58,17 @@ export default function Studio() {
   const [newCampaign, setNewCampaign] = useState({ title: '', client: '', brand: '', deadline: '' });
   const [newMember, setNewMember] = useState({ name: '', role: 'producer' as StudioRole, email: '' });
   const [saving, setSaving] = useState(false);
+
+  // ComfyUI produce state
+  const [comfyHealth, setComfyHealth] = useState<ComfyHealth | null>(null);
+  const [workflows, setWorkflows] = useState<string[]>([]);
+  const [producePrompt, setProducePrompt] = useState('');
+  const [produceWorkflow, setProduceWorkflow] = useState('');
+  const [produceNeg, setProduceNeg] = useState('');
+  const [producing, setProducing] = useState(false);
+  const [activeJob, setActiveJob] = useState<ProduceJob | null>(null);
+  const [recentJobs, setRecentJobs] = useState<ProduceJob[]>([]);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 
@@ -62,6 +86,47 @@ export default function Studio() {
   }
 
   useEffect(() => { void loadAll(); }, []);
+
+  // Load ComfyUI health + workflows
+  useEffect(() => {
+    void fetch(`${API}/api/v1/comfyui/health`).then(r => r.json()).then(d => setComfyHealth(d as ComfyHealth)).catch(() => null);
+    void fetch(`${API}/api/v1/comfyui/workflows`).then(r => r.json()).then((d: { workflows: string[] }) => setWorkflows(d.workflows)).catch(() => null);
+    void fetch(`${API}/api/v1/produce`).then(r => r.json()).then((d: { jobs: ProduceJob[] }) => setRecentJobs(d.jobs ?? [])).catch(() => null);
+  }, []);
+
+  // Poll active job
+  useEffect(() => {
+    if (!activeJob || activeJob.status === 'done' || activeJob.status === 'error') {
+      if (pollRef.current) clearInterval(pollRef.current);
+      return;
+    }
+    pollRef.current = setInterval(() => {
+      void fetch(`${API}/api/v1/produce/${activeJob.job_id}`).then(r => r.json()).then(d => {
+        setActiveJob(d as ProduceJob);
+        if ((d as ProduceJob).status === 'done' || (d as ProduceJob).status === 'error') {
+          if (pollRef.current) clearInterval(pollRef.current);
+          void fetch(`${API}/api/v1/produce`).then(r => r.json()).then((r: { jobs: ProduceJob[] }) => setRecentJobs(r.jobs ?? []));
+        }
+      });
+    }, 2000);
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, [activeJob?.job_id, activeJob?.status]);
+
+  async function submitProduce() {
+    if (!producePrompt.trim()) return;
+    setProducing(true);
+    try {
+      const res = await fetch(`${API}/api/v1/produce`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ prompt: producePrompt, workflow: produceWorkflow || undefined, negative_prompt: produceNeg || undefined }),
+      });
+      if (!res.ok) { const e = await res.json() as { message?: string }; alert(e.message ?? 'שגיאה'); return; }
+      const job = await res.json() as { job_id: string; workflow_used: string };
+      setActiveJob({ job_id: job.job_id, status: 'pending', progress: 5, outputs: [], workflow_used: job.workflow_used, prompt: producePrompt });
+    } finally {
+      setProducing(false);
+    }
+  }
 
   async function createCampaign() {
     if (!newCampaign.title || !newCampaign.client) return;
@@ -110,19 +175,154 @@ export default function Studio() {
           <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>משרד פרסום — ניהול קמפיינים וצוות</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          {(['campaigns', 'team'] as const).map(t => (
+          {(['produce', 'campaigns', 'team'] as const).map(t => (
             <button key={t} onClick={() => setTab(t)} style={{
               padding: '0.5rem 1.25rem', borderRadius: '0.5rem', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem',
-              background: tab === t ? '#6366f1' : '#1e293b', color: tab === t ? '#fff' : '#94a3b8',
+              background: tab === t ? (t === 'produce' ? '#7c3aed' : '#6366f1') : '#1e293b',
+              color: tab === t ? '#fff' : '#94a3b8',
               transition: 'all 0.15s',
             }}>
-              {t === 'campaigns' ? '📁 קמפיינים' : '👥 צוות'}
+              {t === 'produce' ? '🎬 הפקה' : t === 'campaigns' ? '📁 קמפיינים' : '👥 צוות'}
             </button>
           ))}
         </div>
       </div>
 
       <div style={{ padding: '1.5rem 2rem' }}>
+        {/* Produce Tab — ComfyUI */}
+        {tab === 'produce' && (
+          <div style={{ maxWidth: '900px' }}>
+            {/* ComfyUI Status */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem', background: '#1e293b', borderRadius: '0.75rem', padding: '1rem 1.25rem', border: '1px solid #334155' }}>
+              <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: comfyHealth?.online ? '#22c55e' : '#ef4444', display: 'inline-block', flexShrink: 0 }} />
+              <span style={{ color: comfyHealth?.online ? '#86efac' : '#fca5a5', fontWeight: 600, fontSize: '0.9rem' }}>
+                ComfyUI {comfyHealth?.online ? 'Online' : 'Offline'}
+              </span>
+              {comfyHealth?.gpu && <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>· {comfyHealth.gpu}</span>}
+              {comfyHealth?.vram_free !== undefined && (
+                <span style={{ color: '#64748b', fontSize: '0.8rem' }}>
+                  · VRAM פנוי: {Math.round(comfyHealth.vram_free / 1024 / 1024)}MB
+                </span>
+              )}
+              {!comfyHealth?.online && (
+                <span style={{ marginRight: 'auto', color: '#fbbf24', fontSize: '0.8rem' }}>
+                  הפעל ComfyUI ב-localhost:8188 להפקה
+                </span>
+              )}
+            </div>
+
+            {/* Prompt form */}
+            <div style={{ background: '#1e293b', borderRadius: '0.75rem', padding: '1.5rem', border: '1px solid #334155', marginBottom: '1.5rem' }}>
+              <h3 style={{ margin: '0 0 1.25rem', color: '#f1f5f9', fontSize: '1rem', fontWeight: 700 }}>🎨 צור תמונה / וידאו</h3>
+
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.4rem' }}>תיאור יצירתי</label>
+                <textarea
+                  value={producePrompt}
+                  onChange={e => setProducePrompt(e.target.value)}
+                  placeholder="תאר מה אתה רוצה ליצור... למשל: דיוקן קולנועי בסגנון נוסטלגיה שנות ה-80"
+                  rows={3}
+                  style={{ width: '100%', background: '#0f172a', border: '1px solid #475569', borderRadius: '0.5rem', padding: '0.75rem 1rem', color: '#e5e7eb', fontSize: '0.9rem', resize: 'vertical', boxSizing: 'border-box', direction: 'rtl', outline: 'none', transition: 'border-color 0.15s' }}
+                  onFocus={e => { e.target.style.borderColor = '#7c3aed'; }}
+                  onBlur={e => { e.target.style.borderColor = '#475569'; }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.4rem' }}>Workflow</label>
+                  <select
+                    value={produceWorkflow}
+                    onChange={e => setProduceWorkflow(e.target.value)}
+                    style={{ width: '100%', background: '#0f172a', border: '1px solid #475569', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', color: '#e5e7eb', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                  >
+                    <option value=''>אוטומטי (לפי הטקסט)</option>
+                    {workflows.map(w => <option key={w} value={w}>{w}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.4rem' }}>Negative prompt</label>
+                  <input
+                    value={produceNeg}
+                    onChange={e => setProduceNeg(e.target.value)}
+                    placeholder="blurry, lowres, deformed..."
+                    style={{ width: '100%', background: '#0f172a', border: '1px solid #475569', borderRadius: '0.5rem', padding: '0.6rem 0.75rem', color: '#e5e7eb', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                  />
+                </div>
+              </div>
+
+              <button
+                onClick={() => void submitProduce()}
+                disabled={producing || !producePrompt.trim() || !comfyHealth?.online}
+                style={{
+                  background: comfyHealth?.online ? 'linear-gradient(135deg, #7c3aed, #ec4899)' : '#374151',
+                  color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.75rem 2rem',
+                  cursor: producing || !comfyHealth?.online ? 'not-allowed' : 'pointer',
+                  fontWeight: 700, fontSize: '0.95rem', transition: 'opacity 0.15s',
+                  opacity: producing ? 0.7 : 1,
+                }}
+              >
+                {producing ? '⏳ שולח לComfyUI...' : '🚀 צור עכשיו'}
+              </button>
+            </div>
+
+            {/* Active Job */}
+            {activeJob && (
+              <div style={{ background: '#1e293b', borderRadius: '0.75rem', padding: '1.25rem', border: `1px solid ${activeJob.status === 'done' ? '#22c55e44' : activeJob.status === 'error' ? '#ef444444' : '#7c3aed44'}`, marginBottom: '1.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+                  <span style={{ fontSize: '1.1rem' }}>
+                    {activeJob.status === 'done' ? '✅' : activeJob.status === 'error' ? '❌' : '⏳'}
+                  </span>
+                  <div>
+                    <div style={{ color: '#f1f5f9', fontWeight: 600, fontSize: '0.9rem' }}>{activeJob.prompt?.slice(0, 60)}</div>
+                    <div style={{ color: '#94a3b8', fontSize: '0.8rem' }}>{activeJob.workflow_used} · {activeJob.status}</div>
+                  </div>
+                  <div style={{ marginRight: 'auto', color: '#94a3b8', fontSize: '0.85rem', fontWeight: 600 }}>
+                    {activeJob.progress}%
+                  </div>
+                </div>
+
+                {/* Progress bar */}
+                {activeJob.status !== 'done' && activeJob.status !== 'error' && (
+                  <div style={{ background: '#0f172a', borderRadius: '9999px', height: '6px', overflow: 'hidden', marginBottom: '1rem' }}>
+                    <div style={{ background: 'linear-gradient(90deg, #7c3aed, #ec4899)', height: '100%', width: `${activeJob.progress}%`, transition: 'width 0.5s ease', borderRadius: '9999px' }} />
+                  </div>
+                )}
+
+                {/* Outputs */}
+                {activeJob.outputs.length > 0 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '0.75rem' }}>
+                    {activeJob.outputs.map((url, i) => (
+                      <a key={i} href={url} target='_blank' rel='noreferrer' style={{ display: 'block', borderRadius: '0.5rem', overflow: 'hidden', border: '1px solid #334155' }}>
+                        <img src={url} alt={`output ${i + 1}`} style={{ width: '100%', height: 'auto', display: 'block' }} />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Recent jobs */}
+            {recentJobs.length > 0 && (
+              <>
+                <h3 style={{ margin: '0 0 0.75rem', color: '#94a3b8', fontSize: '0.9rem', fontWeight: 600 }}>הפקות אחרונות</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.75rem' }}>
+                  {recentJobs.map(j => (
+                    <div key={j.job_id} style={{ background: '#1e293b', borderRadius: '0.75rem', padding: '1rem', border: '1px solid #334155', cursor: 'pointer' }} onClick={() => setActiveJob(j)}>
+                      {j.outputs[0] && <img src={j.outputs[0]} alt='' style={{ width: '100%', borderRadius: '0.375rem', marginBottom: '0.5rem', display: 'block' }} />}
+                      <div style={{ color: '#cbd5e1', fontSize: '0.8rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.prompt}</div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.4rem' }}>
+                        <span style={{ color: '#64748b', fontSize: '0.75rem' }}>{j.workflow}</span>
+                        <span style={{ color: j.status === 'done' ? '#22c55e' : j.status === 'error' ? '#ef4444' : '#f59e0b', fontSize: '0.75rem', fontWeight: 600 }}>{j.status}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {/* Campaigns Tab */}
         {tab === 'campaigns' && (
           <>
