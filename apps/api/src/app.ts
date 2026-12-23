@@ -8,6 +8,7 @@ import { studioRouter } from './routes/studio.js';
 import { authMiddleware } from './middleware/auth.js';
 import { authRouter } from './routes/auth.js';
 import { projectsRouter } from './routes/projects.js';
+import { startProductionOutboxDispatcher, stopProductionOutboxDispatcher } from './outbox-dispatcher.js';
 import { nexusAdapterRouter } from './routes/nexus-adapter.js';
 import { closeQueue } from './queue.js';
 import { closeDb } from './db/store.js';
@@ -20,6 +21,7 @@ export async function buildApp() {
 
   app.addHook('onRequest', authMiddleware);
   app.addHook('onClose', async () => {
+    stopProductionOutboxDispatcher();
     await closeQueue();
     closeDb();
   });
@@ -41,5 +43,6 @@ export async function buildApp() {
   await app.register(studioRouter, { prefix: '/api/v1/studio' });
   await app.register(nexusAdapterRouter);
 
+  startProductionOutboxDispatcher();
   return app;
 }
