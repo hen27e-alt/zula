@@ -431,10 +431,10 @@ export function getAuthPrincipalByTokenHash(tokenHash: string): AuthPrincipal | 
      FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id
      WHERE m.user_id = ? AND m.status = 'active' AND w.status = 'active'
      ORDER BY w.name`
-  ).all(row['user_id']) as Array<Record<string, unknown>>;
+  ).all(row['user_id'] as string) as Array<Record<string, unknown>>;
 
   db().prepare('UPDATE auth_sessions SET last_seen_at = ? WHERE id = ?')
-    .run(new Date().toISOString(), row['session_id']);
+    .run(new Date().toISOString(), row['session_id'] as string);
 
   return {
     user_id: row['user_id'] as string,
