@@ -402,7 +402,7 @@ export function failProductionAttempt(
     ).run(now, failure.failure_class, failure.error_code, failure.safe_error_message,
       attemptId, createHash('sha256').update(leaseToken).digest('hex'), leaseEpoch);
     database.prepare(
-      'UPDATE production_jobs SET status = ?, updated_at = ? WHERE id = ? AND active_attempt_id = ?'
+      'UPDATE production_jobs SET status = ?, active_attempt_id = NULL, updated_at = ? WHERE id = ? AND active_attempt_id = ?'
     ).run(shouldRetry ? 'queued' : 'failed', now, jobId, attemptId);
     recordProgress(database, jobId, attemptId, shouldRetry ? 'retry_queued' : 'failed',
       failure.safe_error_message, shouldRetry ? 0 : undefined);
