@@ -165,6 +165,21 @@ describe('durable production job orchestration', () => {
     expect(getProductionJob(database, created.job.id)?.output_artifact_ids).toEqual(['artifact-1']);
   });
 
+  it('does not auto-retry an expired lease after provider execution may have started', () => {
+    const created = createProductionJob(database, request, 'user-1');
+    const claimed = claimNextProductionJob(database, 'worker-1', 5000)!;
+    expect(startProductionAttempt(
+      database, created.job.id, claimed.attempt.id, claimed.lease_token, claimed.attempt.lease_epoch,
+    )).toBe(true);
+    database.prepare('UPDATE job_attempts SET lease_expires_at = ? WHERE id = ?')
+      .run(new Date(Date.now() - 1000).toISOString(), claimed.attempt.id);
+
+    expect(recoverExpiredProductionLeases(database)).toBe(1);
+    expect(getProductionJob(database, created.job.id)?.status).toBe('failed');
+    expect(getJobAttempts(database, created.job.id)[0]?.safe_error_message)
+      .toContain('provider outcome is unknown');
+  });
+
   it('cancels only a queued job', () => {
     const created = createProductionJob(database, request, 'user-1');
     expect(cancelQueuedProductionJob(database, created.job.id)).toBe(true);
