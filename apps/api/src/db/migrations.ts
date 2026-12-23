@@ -157,6 +157,106 @@ const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_artifacts_project_created ON artifacts(project_id, created_at DESC);
       CREATE INDEX idx_approvals_project_created ON approvals(project_id, created_at DESC);
     `,
+  },,
+
+  {
+    version: 2,
+    name: 'durable_job_orchestration',
+    sql: `
+      CREATE TABLE production_jobs (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE RESTRICT,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        production_id TEXT REFERENCES productions(id) ON DELETE SET NULL,
+        engine TEXT NOT NULL CHECK (engine IN ('story', 'image', 'video', 'voice', 'lipsync', 'editing', 'quality')),
+        operation TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'created'
+          CHECK (status IN ('created', 'validated', 'queued', 'claimed', 'processing', 'validating', 'completed', 'failed', 'cancelled', 'needs_revision', 'budget_exceeded')),
+        input_json TEXT NOT NULL,
+        output_artifact_ids_json TEXT NOT NULL DEFAULT '[]',
+        active_attempt_id TEXT,
+        attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+        idempotency_key TEXT,
+        correlation_id TEXT NOT NULL,
+        requested_by TEXT NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT,
+        UNIQUE (workspace_id, idempotency_key)
+      );
+
+      CREATE TABLE job_attempts (
+        id TEXT PRIMARY KEY,
+        job_id TEXT NOT NULL REFERENCES production_jobs(id) ON DELETE CASCADE,
+        attempt_number INTEGER NOT NULL CHECK (attempt_number > 0),
+        status TEXT NOT NULL CHECK (status IN ('created', 'claimed', 'processing', 'validating', 'succeeded', 'failed', 'cancelled', 'lease_expired')),
+        worker_id TEXT,
+        lease_token TEXT,
+        lease_epoch INTEGER NOT NULL DEFAULT 0 CHECK (lease_epoch >= 0),
+        lease_expires_at TEXT,
+        heartbeat_at TEXT,
+        started_at TEXT,
+        finished_at TEXT,
+        failure_class TEXT,
+        error_code TEXT,
+        safe_error_message TEXT,
+        provider_request_id TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE (job_id, attempt_number)
+      );
+
+      CREATE TABLE generations (
+        id TEXT PRIMARY KEY,
+        job_id TEXT NOT NULL REFERENCES production_jobs(id) ON DELETE CASCADE,
+        attempt_id TEXT NOT NULL REFERENCES job_attempts(id) ON DELETE CASCADE,
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        model_version TEXT,
+        operation TEXT NOT NULL,
+        parameters_json TEXT NOT NULL DEFAULT '{}',
+        provider_request_id TEXT,
+        provider_status TEXT NOT NULL CHECK (provider_status IN ('submitted', 'running', 'succeeded', 'failed', 'unknown')),
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        input_tokens INTEGER,
+        output_tokens INTEGER,
+        estimated_cost_minor INTEGER,
+        currency TEXT
+      );
+
+      CREATE TABLE job_outbox (
+        id TEXT PRIMARY KEY,
+        job_id TEXT NOT NULL REFERENCES production_jobs(id) ON DELETE CASCADE,
+        event_type TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'dispatched', 'failed')),
+        dispatch_attempts INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at TEXT,
+        last_error TEXT,
+        created_at TEXT NOT NULL,
+        dispatched_at TEXT
+      );
+
+      CREATE TABLE job_progress_events (
+        id TEXT PRIMARY KEY,
+        job_id TEXT NOT NULL REFERENCES production_jobs(id) ON DELETE CASCADE,
+        attempt_id TEXT REFERENCES job_attempts(id) ON DELETE SET NULL,
+        sequence INTEGER NOT NULL CHECK (sequence > 0),
+        stage TEXT NOT NULL,
+        progress_percent REAL CHECK (progress_percent IS NULL OR (progress_percent >= 0 AND progress_percent <= 100)),
+        message TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE (job_id, sequence)
+      );
+
+      CREATE INDEX idx_production_jobs_status_created ON production_jobs(status, created_at);
+      CREATE INDEX idx_production_jobs_project_created ON production_jobs(project_id, created_at DESC);
+      CREATE INDEX idx_job_attempts_job_number ON job_attempts(job_id, attempt_number DESC);
+      CREATE INDEX idx_job_attempts_lease ON job_attempts(status, lease_expires_at);
+      CREATE INDEX idx_generations_job ON generations(job_id, started_at);
+      CREATE INDEX idx_job_outbox_pending ON job_outbox(status, next_attempt_at, created_at);
+      CREATE INDEX idx_job_progress_sequence ON job_progress_events(job_id, sequence);
+    `,
   },
 ];
 
