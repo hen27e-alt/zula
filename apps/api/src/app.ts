@@ -8,6 +8,7 @@ import { studioRouter } from './routes/studio.js';
 import { authMiddleware } from './middleware/auth.js';
 import { authRouter } from './routes/auth.js';
 import { projectsRouter } from './routes/projects.js';
+import { productionJobsRouter } from './routes/production-jobs.js';
 import { startProductionOutboxDispatcher, stopProductionOutboxDispatcher } from './outbox-dispatcher.js';
 import { nexusAdapterRouter } from './routes/nexus-adapter.js';
 import { closeQueue } from './queue.js';
@@ -37,6 +38,7 @@ export async function buildApp() {
 
   await app.register(authRouter, { prefix: '/api/v1/auth' });
   await app.register(projectsRouter, { prefix: '/api/v1/projects' });
+  await app.register(productionJobsRouter, { prefix: '/api/v1/production-jobs' });
   await app.register(jobsRouter, { prefix: '/api/v1/jobs' });
   await app.register(enginesRouter, { prefix: '/api/v1/engines' });
   await app.register(eventsRouter, { prefix: '/api/v1/events' });
