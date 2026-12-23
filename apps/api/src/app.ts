@@ -7,6 +7,7 @@ import { eventsRouter } from './routes/events.js';
 import { studioRouter } from './routes/studio.js';
 import { authMiddleware } from './middleware/auth.js';
 import { authRouter } from './routes/auth.js';
+import { projectsRouter } from './routes/projects.js';
 import { nexusAdapterRouter } from './routes/nexus-adapter.js';
 import { closeQueue } from './queue.js';
 import { closeDb } from './db/store.js';
@@ -33,6 +34,7 @@ export async function buildApp() {
   }));
 
   await app.register(authRouter, { prefix: '/api/v1/auth' });
+  await app.register(projectsRouter, { prefix: '/api/v1/projects' });
   await app.register(jobsRouter, { prefix: '/api/v1/jobs' });
   await app.register(enginesRouter, { prefix: '/api/v1/engines' });
   await app.register(eventsRouter, { prefix: '/api/v1/events' });
