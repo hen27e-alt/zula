@@ -65,6 +65,8 @@ Supported task types:
 - `dialogue`
 - `series_bible`
 - `screenplay`
+- `story_review`
+- `continuity_review`
 
 Successful responses include `structured`, `schema` and `schema_version` in addition to the readable JSON `content`. Invalid or incomplete model output returns `invalid_structured_output`; it is never presented as a successful creative document.
 
