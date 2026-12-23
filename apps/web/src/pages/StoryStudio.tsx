@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { apiFetch } from '../lib/api.js';
 
 type CreativeTask = 'story' | 'logline' | 'synopsis' | 'treatment' | 'outline' | 'beat_sheet' | 'series_bible' | 'screenplay' | 'scene' | 'character' | 'dialogue';
 
@@ -121,7 +122,7 @@ export function StoryStudio() {
     setProvider('');
     setStatus('יוצר משימה...');
     try {
-      const response = await fetch('/api/v1/jobs', {
+      const response = await apiFetch('/api/v1/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -136,7 +137,7 @@ export function StoryStudio() {
 
       for (let attempt = 0; attempt < 600; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 2000));
-        const check = await fetch(`/api/v1/jobs/${encodeURIComponent(created.id)}`);
+        const check = await apiFetch(`/api/v1/jobs/${encodeURIComponent(created.id)}`);
         if (!check.ok) throw new Error('לא ניתן לקרוא את מצב המשימה');
         const job = await check.json() as ZulaJob;
         if (job.status === 'done') {
