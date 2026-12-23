@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { apiFetch } from '../lib/api.js';
 
-type CreativeTask = 'story' | 'logline' | 'synopsis' | 'treatment' | 'outline' | 'beat_sheet' | 'series_bible' | 'screenplay' | 'scene' | 'character' | 'dialogue';
+type CreativeTask = 'story' | 'logline' | 'synopsis' | 'treatment' | 'outline' | 'beat_sheet' | 'series_bible' | 'screenplay' | 'story_review' | 'continuity_review' | 'scene' | 'character' | 'dialogue';
 
 interface ZulaJob {
   id: string;
@@ -38,6 +38,8 @@ const TASKS: Array<{ value: CreativeTask; label: string }> = [
   { value: 'beat_sheet', label: 'Beat Sheet — פעימות סיפור' },
   { value: 'series_bible', label: 'Series Bible — תנ״ך סדרה' },
   { value: 'screenplay', label: 'תסריט מובנה' },
+  { value: 'story_review', label: 'ביקורת תסריט ועריכה סיפורית' },
+  { value: 'continuity_review', label: 'בדיקת רציפות והמשכיות' },
   { value: 'scene', label: 'כתיבת סצנה' },
   { value: 'character', label: 'בניית דמות' },
   { value: 'dialogue', label: 'כתיבת דיאלוג' },
@@ -167,7 +169,8 @@ export function StoryStudio() {
             const documentKind: Record<CreativeTask, string> = {
               story: 'synopsis', logline: 'logline', synopsis: 'synopsis', treatment: 'treatment',
               outline: 'outline', beat_sheet: 'beat_sheet', series_bible: 'series_bible',
-              screenplay: 'screenplay', scene: 'scene', character: 'character_bible', dialogue: 'dialogue',
+              screenplay: 'screenplay', story_review: 'production_notes', continuity_review: 'production_notes',
+              scene: 'scene', character: 'character_bible', dialogue: 'dialogue',
             };
             const structuredTitle = typeof job.result.structured['title'] === 'string'
               ? job.result.structured['title']
