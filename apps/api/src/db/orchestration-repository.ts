@@ -53,6 +53,7 @@ function rowToJob(row: Record<string, unknown>): ProductionJob {
     status: row['status'] as ProductionJob['status'],
     input: JSON.parse(row['input_json'] as string) as Record<string, unknown>,
     output_artifact_ids: JSON.parse(row['output_artifact_ids_json'] as string) as string[],
+    ...(row['result_json'] ? { result: JSON.parse(row['result_json'] as string) as Record<string, unknown> } : {}),
     ...(row['active_attempt_id'] ? { active_attempt_id: row['active_attempt_id'] as string } : {}),
     attempt_count: Number(row['attempt_count']),
     ...(row['idempotency_key'] ? { idempotency_key: row['idempotency_key'] as string } : {}),
@@ -324,6 +325,7 @@ export function completeProductionAttempt(
   leaseToken: string,
   leaseEpoch: number,
   artifactIds: string[] = [],
+  result?: Record<string, unknown>,
 ): boolean {
   database.exec('BEGIN IMMEDIATE');
   try {
@@ -347,8 +349,8 @@ export function completeProductionAttempt(
     ).run(now, attemptId, leaseToken, leaseEpoch);
     database.prepare(
       `UPDATE production_jobs SET status = 'completed', output_artifact_ids_json = ?,
-       updated_at = ?, completed_at = ? WHERE id = ? AND active_attempt_id = ?`
-    ).run(JSON.stringify(artifactIds), now, now, jobId, attemptId);
+       result_json = ?, updated_at = ?, completed_at = ? WHERE id = ? AND active_attempt_id = ?`
+    ).run(JSON.stringify(artifactIds), result ? JSON.stringify(result) : null, now, now, jobId, attemptId);
     recordProgress(database, jobId, attemptId, 'completed', 'Job completed and output validated', 100);
     database.exec('COMMIT');
     return true;
