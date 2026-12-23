@@ -7,6 +7,7 @@ interface ZulaJob {
   id: string;
   status: 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
   output?: { content?: string; text?: string; provider?: string; model?: string; structured?: Record<string, unknown> };
+  error?: string;
 }
 
 interface CreativeProject {
@@ -20,8 +21,6 @@ type ProjectKind = 'film' | 'series' | 'short_film' | 'commercial' | 'brand_vide
 
 interface AuthContext {
   workspace_memberships: Array<{ workspace_id: string; workspace_name: string; role: string }>;
-}
-  error?: string;
 }
 
 const TASKS: Array<{ value: CreativeTask; label: string }> = [
