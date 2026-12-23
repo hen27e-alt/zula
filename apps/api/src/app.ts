@@ -43,6 +43,6 @@ export async function buildApp() {
   await app.register(studioRouter, { prefix: '/api/v1/studio' });
   await app.register(nexusAdapterRouter);
 
-  startProductionOutboxDispatcher();
+  if (process.env['NODE_ENV'] !== 'test') startProductionOutboxDispatcher();
   return app;
 }
