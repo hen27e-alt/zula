@@ -16,6 +16,8 @@ jobs:
         with: { node-version: '22', cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r build
+      - name: Verify SQLite foundation integration
+        run: node apps/api/scripts/verify-foundation.mjs
       - run: pnpm -r test
 
   python-story-engine:
