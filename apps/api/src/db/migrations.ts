@@ -283,6 +283,14 @@ const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_auth_sessions_expiry ON auth_sessions(expires_at);
     `,
   },
+
+  {
+    version: 4,
+    name: 'job_idempotency_request_fingerprint',
+    sql: `
+      ALTER TABLE production_jobs ADD COLUMN request_hash TEXT;
+    `,
+  },
 ];
 
 export function runMigrations(database: DatabaseSync): void {
