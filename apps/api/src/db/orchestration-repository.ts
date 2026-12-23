@@ -483,7 +483,7 @@ export function recoverExpiredProductionLeases(
   database.exec('BEGIN IMMEDIATE');
   try {
     const expired = database.prepare(
-      `SELECT a.id AS attempt_id, a.job_id, j.attempt_count
+      `SELECT a.id AS attempt_id, a.job_id, a.status AS attempt_status, a.started_at, j.attempt_count
        FROM job_attempts a JOIN production_jobs j ON j.id = a.job_id
        WHERE a.status IN ('claimed', 'processing', 'validating')
          AND a.lease_expires_at <= ?
@@ -491,19 +491,20 @@ export function recoverExpiredProductionLeases(
          AND j.status IN ('claimed', 'processing', 'validating')`
     ).all(now);
     for (const row of expired) {
-      const shouldRetry = Number(row['attempt_count']) < maxAttempts;
+      const safeToRetry = row['attempt_status'] === 'claimed' && !row['started_at'];
+      const shouldRetry = safeToRetry && Number(row['attempt_count']) < maxAttempts;
       database.prepare(
         `UPDATE job_attempts SET status = 'lease_expired', finished_at = ?,
          failure_class = 'timeout', error_code = 'WORKER_LEASE_EXPIRED',
-         safe_error_message = 'Worker lease expired before completion'
+         safe_error_message = ?
          WHERE id = ?`
-      ).run(now, row['attempt_id'] as string);
+      ).run(now, safeToRetry ? 'Worker lease expired before execution began' : 'Worker lease expired during processing; provider outcome is unknown', row['attempt_id'] as string);
       database.prepare(
         'UPDATE production_jobs SET status = ?, active_attempt_id = NULL, updated_at = ? WHERE id = ?'
       ).run(shouldRetry ? 'queued' : 'failed', now, row['job_id'] as string);
       recordProgress(database, row['job_id'] as string, row['attempt_id'] as string,
         shouldRetry ? 'lease_expired_retry_queued' : 'lease_expired_failed',
-        'Worker lease expired before completion');
+        safeToRetry ? 'Worker lease expired before execution began' : 'Worker lease expired during processing; provider outcome is unknown');
       if (shouldRetry) {
         const jobRow = database.prepare('SELECT * FROM production_jobs WHERE id = ?')
           .get(row['job_id'] as string);
