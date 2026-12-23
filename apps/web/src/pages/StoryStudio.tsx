@@ -6,8 +6,8 @@ type CreativeTask = 'story' | 'logline' | 'synopsis' | 'treatment' | 'outline' |
 
 interface ZulaJob {
   id: string;
-  status: 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
-  output?: { content?: string; text?: string; provider?: string; model?: string; structured?: Record<string, unknown> };
+  status: 'created' | 'validated' | 'queued' | 'claimed' | 'processing' | 'validating' | 'completed' | 'failed' | 'cancelled' | 'needs_revision' | 'budget_exceeded';
+  result?: { content?: string; text?: string; provider?: string; model?: string; structured?: Record<string, unknown> };
   error?: string;
 }
 
@@ -122,35 +122,38 @@ export function StoryStudio() {
     setProvider('');
     setStatus('יוצר משימה...');
     try {
-      const response = await apiFetch('/api/v1/jobs', {
+      const response = await apiFetch('/api/v1/production-jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          project_id: projectId,
           engine: 'story',
-          priority: 'normal',
+          operation: `creative.${task}`,
+          idempotency_key: crypto.randomUUID(),
           input: { task, brief: brief.trim(), language, ...(genre ? { genre } : {}), ...(tone ? { tone } : {}) },
         }),
       });
       if (!response.ok) throw new Error((await response.text()).slice(0, 300) || 'לא ניתן ליצור משימה');
-      const created = await response.json() as ZulaJob;
+      const createdBody = await response.json() as { job: ZulaJob };
+      const created = createdBody.job;
       setStatus('המשימה נכנסה לתור. ממתין לתוצאה...');
 
       for (let attempt = 0; attempt < 600; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 2000));
-        const check = await apiFetch(`/api/v1/jobs/${encodeURIComponent(created.id)}`);
+        const check = await apiFetch(`/api/v1/production-jobs/${encodeURIComponent(created.id)}`);
         if (!check.ok) throw new Error('לא ניתן לקרוא את מצב המשימה');
         const job = await check.json() as ZulaJob;
-        if (job.status === 'done') {
-          setResult(job.output?.content ?? job.output?.text ?? 'המשימה הסתיימה ללא טקסט פלט.');
-          setProvider([job.output?.provider, job.output?.model].filter(Boolean).join(' · '));
-          if (job.output?.structured) {
+        if (job.status === 'completed') {
+          setResult(job.result?.content ?? job.result?.text ?? 'המשימה הסתיימה ללא טקסט פלט.');
+          setProvider([job.result?.provider, job.result?.model].filter(Boolean).join(' · '));
+          if (job.result?.structured) {
             const documentKind: Record<CreativeTask, string> = {
               story: 'synopsis', logline: 'logline', synopsis: 'synopsis', treatment: 'treatment',
               outline: 'outline', beat_sheet: 'beat_sheet', series_bible: 'series_bible',
               screenplay: 'screenplay', scene: 'scene', character: 'character_bible', dialogue: 'dialogue',
             };
-            const structuredTitle = typeof job.output.structured['title'] === 'string'
-              ? job.output.structured['title']
+            const structuredTitle = typeof job.result.structured['title'] === 'string'
+              ? job.result.structured['title']
               : TASKS.find(item => item.value === task)?.label ?? 'מסמך יצירתי';
             const saveResponse = await apiFetch(`/api/v1/projects/${encodeURIComponent(projectId)}/documents`, {
               method: 'POST',
@@ -159,8 +162,8 @@ export function StoryStudio() {
                 kind: documentKind[task],
                 title: structuredTitle,
                 language: language === 'Hebrew' ? 'he' : 'en',
-                content: job.output.structured,
-                content_text: job.output.content ?? job.output.text ?? '',
+                content: job.result.structured,
+                content_text: job.result.content ?? job.result.text ?? '',
                 source: 'ai',
               }),
             });
@@ -171,9 +174,9 @@ export function StoryStudio() {
           }
           return;
         }
-        if (job.status === 'failed') throw new Error(job.error ?? 'היצירה נכשלה');
+        if (job.status === 'failed') throw new Error(job.result?.content ?? 'היצירה נכשלה');
         if (job.status === 'cancelled') throw new Error('המשימה בוטלה');
-        setStatus(job.status === 'running' ? 'ZOULA כותבת עכשיו...' : 'ממתין לתור...');
+        setStatus(['claimed', 'processing', 'validating'].includes(job.status) ? 'ZOULA כותבת עכשיו...' : 'ממתין לתור...');
       }
       throw new Error('המשימה עדיין בתהליך. אפשר לבדוק אותה במסך המשימות.');
     } catch (error) {
