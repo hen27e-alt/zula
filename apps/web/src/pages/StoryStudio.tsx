@@ -25,7 +25,7 @@ interface AuthContext {
 }
 
 interface ProjectDocumentRecord {
-  document: { kind: string; title: string; language: string };
+  document: { id: string; kind: string; title: string; language: string };
   current_version: { version: number; content: Record<string, unknown>; content_text?: string } | null;
 }
 
@@ -128,10 +128,12 @@ export function StoryStudio() {
     setStatus('יוצר משימה...');
     try {
       let projectContext = '';
+      let projectDocuments: ProjectDocumentRecord[] = [];
       const contextResponse = await apiFetch(`/api/v1/projects/${encodeURIComponent(projectId)}/documents`);
       if (contextResponse.ok) {
         const contextBody = await contextResponse.json() as { documents: ProjectDocumentRecord[] };
-        projectContext = (contextBody.documents ?? []).slice(0, 8).map(item => {
+        projectDocuments = contextBody.documents ?? [];
+        projectContext = projectDocuments.slice(0, 8).map(item => {
           const version = item.current_version;
           const body = version?.content_text ?? JSON.stringify(version?.content ?? {});
           return `[${item.document.kind} | ${item.document.title} | v${version?.version ?? 0}]\n${body}`;
@@ -170,20 +172,33 @@ export function StoryStudio() {
             const structuredTitle = typeof job.result.structured['title'] === 'string'
               ? job.result.structured['title']
               : TASKS.find(item => item.value === task)?.label ?? 'מסמך יצירתי';
-            const saveResponse = await apiFetch(`/api/v1/projects/${encodeURIComponent(projectId)}/documents`, {
+            const existingDocument = projectDocuments.find(item => item.document.kind === documentKind[task]);
+            const documentUrl = existingDocument
+              ? `/api/v1/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(existingDocument.document.id)}/versions`
+              : `/api/v1/projects/${encodeURIComponent(projectId)}/documents`;
+            const documentBody = existingDocument
+              ? {
+                  content: job.result.structured,
+                  content_text: job.result.content ?? job.result.text ?? '',
+                  source: 'ai',
+                }
+              : {
+                  kind: documentKind[task],
+                  title: structuredTitle,
+                  language: language === 'Hebrew' ? 'he' : 'en',
+                  content: job.result.structured,
+                  content_text: job.result.content ?? job.result.text ?? '',
+                  source: 'ai',
+                };
+            const saveResponse = await apiFetch(documentUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                kind: documentKind[task],
-                title: structuredTitle,
-                language: language === 'Hebrew' ? 'he' : 'en',
-                content: job.result.structured,
-                content_text: job.result.content ?? job.result.text ?? '',
-                source: 'ai',
-              }),
+              body: JSON.stringify(documentBody),
             });
             if (!saveResponse.ok) throw new Error('היצירה הושלמה, אך שמירת המסמך בפרויקט נכשלה.');
-            setStatus('היצירה הושלמה ונשמרה בפרויקט כגרסה ראשונה.');
+            setStatus(existingDocument
+              ? 'היצירה הושלמה ונשמרה כגרסה חדשה של המסמך.'
+              : 'היצירה הושלמה ונשמרה בפרויקט כגרסה ראשונה.');
           } else {
             setStatus('היצירה הושלמה, אך הפלט לא כלל מסמך מובנה לשמירה.');
           }
