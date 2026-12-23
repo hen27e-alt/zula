@@ -40,6 +40,7 @@ jobs:
         env:
           ZULA_API_SECRET: ci-only-zula-api-secret-with-more-than-32-characters
           NEXUS_ENGINE_SECRET_ZOULA: ci-only-nexus-secret-with-more-than-32-characters
+          ZULA_WORKER_SECRET: ci-only-worker-secret-with-more-than-32-characters
         run: docker compose config --quiet
       - name: Build all ZULA service images
         env:
