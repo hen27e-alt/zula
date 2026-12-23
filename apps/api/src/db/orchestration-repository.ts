@@ -341,6 +341,10 @@ export function completeProductionAttempt(
       database.exec('ROLLBACK');
       return false;
     }
+    const jobDetails = database.prepare('SELECT engine FROM production_jobs WHERE id = ?').get(jobId);
+    if (jobDetails && ['image', 'video', 'voice', 'lipsync', 'editing', 'quality'].includes(jobDetails['engine'] as string) && artifactIds.length === 0) {
+      throw new Error('ARTIFACTS_REQUIRED');
+    }
     for (const artifactId of artifactIds) {
       const artifact = database.prepare(
         `SELECT id FROM artifacts
