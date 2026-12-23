@@ -85,7 +85,14 @@ export async function productionJobsRouter(app: FastifyInstance): Promise<void> 
   app.post<{
     Params: { id: string; attemptId: string };
     Body: { lease_token: string; lease_epoch: number };
-  }>('/:id/attempts/:attemptId/start', async (req, reply) => {
+  }>('/:id/attempts/:attemptId/start', {
+    schema: {
+      body: {
+        type: 'object', required: ['lease_token', 'lease_epoch'], additionalProperties: false,
+        properties: { lease_token: { type: 'string', minLength: 32 }, lease_epoch: { type: 'integer', minimum: 1 } },
+      },
+    },
+  }, async (req, reply) => {
     const accepted = startProductionJobAttempt(
       req.params.id, req.params.attemptId, req.body.lease_token, req.body.lease_epoch,
     );
@@ -95,7 +102,18 @@ export async function productionJobsRouter(app: FastifyInstance): Promise<void> 
   app.post<{
     Params: { id: string; attemptId: string };
     Body: { lease_token: string; lease_epoch: number; lease_duration_ms: number };
-  }>('/:id/attempts/:attemptId/heartbeat', async (req, reply) => {
+  }>('/:id/attempts/:attemptId/heartbeat', {
+    schema: {
+      body: {
+        type: 'object', required: ['lease_token', 'lease_epoch', 'lease_duration_ms'], additionalProperties: false,
+        properties: {
+          lease_token: { type: 'string', minLength: 32 },
+          lease_epoch: { type: 'integer', minimum: 1 },
+          lease_duration_ms: { type: 'integer', minimum: 5000, maximum: 600000 },
+        },
+      },
+    },
+  }, async (req, reply) => {
     const accepted = heartbeatProductionJobAttempt(
       req.params.id, req.params.attemptId, req.body.lease_token, req.body.lease_epoch, req.body.lease_duration_ms,
     );
