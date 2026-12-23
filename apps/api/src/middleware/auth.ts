@@ -13,10 +13,11 @@ export async function authMiddleware(req: FastifyRequest, reply: FastifyReply): 
   const path = req.url.split('?')[0] ?? req.url;
   if (PUBLIC_PATHS.has(path)) return;
 
-  const acceptedSecrets = [
-    process.env['ZULA_API_SECRET'],
-    process.env['NEXUS_ENGINE_SECRET_ZOULA'],
-  ].filter((value): value is string => Boolean(value));
+  const isWorkerCallback = /^\\/api\\/v1\\/jobs\\/[^/]+\\/status$/.test(path);
+  const acceptedSecrets = (isWorkerCallback
+    ? [process.env['ZULA_WORKER_SECRET']]
+    : [process.env['ZULA_API_SECRET'], process.env['NEXUS_ENGINE_SECRET_ZOULA']]
+  ).filter((value): value is string => Boolean(value));
 
   const bearer = req.headers.authorization?.startsWith('Bearer ')
     ? req.headers.authorization.slice(7)
