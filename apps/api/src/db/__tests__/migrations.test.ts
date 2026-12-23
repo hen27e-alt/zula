@@ -6,7 +6,7 @@ const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
 import { runMigrations } from '../migrations.js';
 
 describe('creative domain migrations', () => {
-  let database: DatabaseSync | undefined;
+  let database: InstanceType<typeof DatabaseSync> | undefined;
 
   afterEach(() => {
     database?.close();
