@@ -10,7 +10,7 @@ import type {
   ProductionTask, CreateTaskRequest,
   StudioAsset,
   CreativeProject, CreateCreativeProjectRequest,
-  CreativeDocument, CreativeDocumentVersion, CreateCreativeDocumentRequest,
+  CreativeDocument, CreativeDocumentVersion, CreateCreativeDocumentRequest, CreateCreativeDocumentVersionRequest,
 } from '@zula/contracts';
 
 const DB_PATH = process.env['ZULA_DB_PATH'] ?? './data/zula.db';
@@ -654,4 +654,69 @@ export function listCreativeDocumentsForUser(
       created_at: row['v_created_at'],
     }) : null,
   }));
+}
+
+
+export function createCreativeDocumentVersion(
+  projectId: string,
+  documentId: string,
+  userId: string,
+  request: CreateCreativeDocumentVersionRequest,
+): CreativeDocumentVersion {
+  if (!getCreativeProjectForUser(projectId, userId)) throw new Error('PROJECT_NOT_FOUND');
+  const database = db();
+  const document = database.prepare(
+    'SELECT id FROM creative_documents WHERE id = ? AND project_id = ?'
+  ).get(documentId, projectId);
+  if (!document) throw new Error('DOCUMENT_NOT_FOUND');
+
+  const now = new Date().toISOString();
+  const versionId = uuidv4();
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const row = database.prepare(
+      'SELECT COALESCE(MAX(version), 0) AS latest FROM creative_document_versions WHERE document_id = ?'
+    ).get(documentId) as { latest: number };
+    const version: CreativeDocumentVersion = {
+      id: versionId,
+      document_id: documentId,
+      version: Number(row.latest) + 1,
+      content: request.content,
+      ...(request.content_text ? { content_text: request.content_text } : {}),
+      source: request.source ?? 'human',
+      ...(request.generation_id ? { generation_id: request.generation_id } : {}),
+      created_by: userId,
+      created_at: now,
+    };
+    database.prepare(
+      `INSERT INTO creative_document_versions
+       (id,document_id,version,content_json,content_text,source,generation_id,created_by,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`
+    ).run(version.id, version.document_id, version.version, JSON.stringify(version.content),
+      version.content_text ?? null, version.source, version.generation_id ?? null, version.created_by, version.created_at);
+    database.prepare(
+      'UPDATE creative_documents SET current_version_id = ?, updated_at = ? WHERE id = ?'
+    ).run(version.id, now, documentId);
+    database.exec('COMMIT');
+    return version;
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+export function listCreativeDocumentVersions(
+  projectId: string,
+  documentId: string,
+  userId: string,
+): CreativeDocumentVersion[] {
+  if (!getCreativeProjectForUser(projectId, userId)) throw new Error('PROJECT_NOT_FOUND');
+  const document = db().prepare(
+    'SELECT id FROM creative_documents WHERE id = ? AND project_id = ?'
+  ).get(documentId, projectId);
+  if (!document) throw new Error('DOCUMENT_NOT_FOUND');
+  const rows = db().prepare(
+    'SELECT * FROM creative_document_versions WHERE document_id = ? ORDER BY version DESC'
+  ).all(documentId) as Array<Record<string, unknown>>;
+  return rows.map(rowToCreativeDocumentVersion);
 }
