@@ -32,7 +32,7 @@ async function notifyApi(jobId: string, status: string, result?: unknown) {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        ...(process.env['ZULA_API_SECRET'] ? { Authorization: `Bearer ${process.env['ZULA_API_SECRET']}` } : {}),
+        ...(process.env['ZULA_WORKER_SECRET'] ? { Authorization: `Bearer ${process.env['ZULA_WORKER_SECRET']}` } : {}),
       },
       body: JSON.stringify({ status, ...(result !== undefined ? { result } : {}) }),
       signal: AbortSignal.timeout(3000),
@@ -108,9 +108,109 @@ async function dispatchEngine(engine: EngineId, input: Record<string, unknown>):
   throw new Error(`Engine ${engine} job timed out after 60 minutes`);
 }
 
+
+const WORKER_ID = process.env['ZOULA_WORKER_ID'] ?? `zoula-worker-${process.pid}`;
+const WORKER_SECRET = process.env['ZULA_WORKER_SECRET'] ?? '';
+
+async function productionApiRequest(path: string, method: string, body?: Record<string, unknown>): Promise<Response> {
+  return fetch(`${API_URL}${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(WORKER_SECRET ? { Authorization: `Bearer ${WORKER_SECRET}` } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(15_000),
+  });
+}
+
+async function processProductionDispatch(data: {
+  jobId: string;
+  engine: EngineId;
+  operation: string;
+  input: Record<string, unknown>;
+  correlationId: string;
+}): Promise<Record<string, unknown> | null> {
+  const claimResponse = await productionApiRequest(
+    `/api/v1/production-jobs/${encodeURIComponent(data.jobId)}/claim`,
+    'POST',
+    { worker_id: WORKER_ID, lease_duration_ms: 60_000 },
+  );
+  if (claimResponse.status === 409) return null;
+  if (!claimResponse.ok) throw new Error(`Production job claim failed: HTTP ${claimResponse.status}`);
+  const claim = await claimResponse.json() as {
+    attempt: { id: string; lease_epoch: number };
+    lease_token: string;
+  };
+  const attemptId = claim.attempt.id;
+  const leaseToken = claim.lease_token;
+  const leaseEpoch = claim.attempt.lease_epoch;
+  const basePath = `/api/v1/production-jobs/${encodeURIComponent(data.jobId)}/attempts/${encodeURIComponent(attemptId)}`;
+
+  const startResponse = await productionApiRequest(`${basePath}/start`, 'POST', {
+    lease_token: leaseToken,
+    lease_epoch: leaseEpoch,
+  });
+  if (!startResponse.ok) throw new Error(`Production attempt start failed: HTTP ${startResponse.status}`);
+
+  let leaseLost = false;
+  const heartbeat = setInterval(() => {
+    void productionApiRequest(`${basePath}/heartbeat`, 'POST', {
+      lease_token: leaseToken,
+      lease_epoch: leaseEpoch,
+      lease_duration_ms: 60_000,
+    }).then(response => {
+      if (response.status === 409) leaseLost = true;
+      else if (!response.ok) console.warn('[worker] transient lease heartbeat response:', response.status);
+    }).catch(error => {
+      console.warn('[worker] lease heartbeat request failed; next heartbeat will retry:', error);
+    });
+  }, 15_000);
+
+  try {
+    const result = await dispatchEngine(data.engine, data.input);
+    if (leaseLost) throw new Error('WORKER_LEASE_LOST');
+    const completeResponse = await productionApiRequest(`${basePath}/complete`, 'POST', {
+      lease_token: leaseToken,
+      lease_epoch: leaseEpoch,
+      artifact_ids: [],
+      result,
+    });
+    if (!completeResponse.ok) throw new Error(`Production completion rejected: HTTP ${completeResponse.status}`);
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await productionApiRequest(`${basePath}/fail`, 'POST', {
+      lease_token: leaseToken,
+      lease_epoch: leaseEpoch,
+      failure_class: message.includes('timed out') ? 'timeout' : 'provider',
+      error_code: message.includes('WORKER_LEASE_LOST') ? 'WORKER_LEASE_LOST' : 'ENGINE_DISPATCH_FAILED',
+      safe_error_message: message.slice(0, 500),
+      // Provider submission may have succeeded even if its response was lost.
+      // Do not retry ambiguously billed work automatically.
+      retryable: false,
+    }).catch(() => undefined);
+    throw error;
+  } finally {
+    clearInterval(heartbeat);
+  }
+}
+
 const worker = new Worker(
   QUEUE_NAME,
   async (job) => {
+    if (job.name === 'production-dispatch') {
+      const data = job.data as {
+        jobId: string;
+        engine: EngineId;
+        operation: string;
+        input: Record<string, unknown>;
+        correlationId: string;
+      };
+      console.log(`[worker] production job ${data.jobId} engine=${data.engine} correlation=${data.correlationId}`);
+      return processProductionDispatch(data);
+    }
+
     const { jobId, engine, input } = job.data as { jobId: string; engine: EngineId; input: Record<string, unknown> };
     console.log(`[worker] processing job ${job.id} dbId=${jobId} engine=${engine}`);
 

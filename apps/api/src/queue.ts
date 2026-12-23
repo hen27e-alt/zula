@@ -48,3 +48,20 @@ export async function cancelQueuedJob(jobId: string): Promise<boolean> {
 export async function closeQueue(): Promise<void> {
   await jobQueue.close();
 }
+
+
+export async function enqueueProductionDispatch(payload: {
+  jobId: string;
+  engine: EngineId;
+  operation: string;
+  input: Record<string, unknown>;
+  correlationId: string;
+}, dispatchKey: string): Promise<void> {
+  await jobQueue.add('production-dispatch', payload, {
+    jobId: `production-${dispatchKey}`,
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 2000 },
+    removeOnComplete: 1000,
+    removeOnFail: 5000,
+  });
+}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { EngineCapabilities } from '@zula/contracts';
+import { apiFetch } from '../lib/api.js';
 
 const ENGINE_IDS = ['story', 'image', 'video', 'voice', 'lipsync', 'editing', 'quality'];
 const ENGINE_NAMES: Record<string, string> = {
@@ -17,7 +18,7 @@ export function Engines() {
 
   useEffect(() => {
     ENGINE_IDS.forEach(id => {
-      fetch(`/api/v1/engines/${id}/capabilities`)
+      apiFetch(`/api/v1/engines/${id}/capabilities`)
         .then(r => r.json())
         .then((d: EngineCapabilities) => setCaps(prev => ({ ...prev, [id]: d })))
         .catch(() => null);

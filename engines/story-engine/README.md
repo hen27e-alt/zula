@@ -47,3 +47,27 @@ Tests cover health, capability reporting, input validation, and missing provider
 ## NEXUS integration
 
 NEXUS should connect to ZOULA over its versioned HTTP API. ZOULA can later call ALPHA through an explicit adapter/workflow to turn approved scripts into narration. Keep both services independent; do not import their internal Python packages into NEXUS.
+
+
+## Structured creative documents
+
+The generation endpoint validates provider output against versioned Pydantic document models.
+Supported task types:
+
+- `story`
+- `logline`
+- `synopsis`
+- `treatment`
+- `outline`
+- `beat_sheet`
+- `character`
+- `scene`
+- `dialogue`
+- `series_bible`
+- `screenplay`
+- `story_review`
+- `continuity_review`
+
+Successful responses include `structured`, `schema` and `schema_version` in addition to the readable JSON `content`. Invalid or incomplete model output returns `invalid_structured_output`; it is never presented as a successful creative document.
+
+This engine currently validates and returns documents but does not yet persist project documents or manage immutable versions. That persistence belongs to the API's creative-project domain layer and is still under implementation.

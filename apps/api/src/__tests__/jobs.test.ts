@@ -74,6 +74,31 @@ describe('Jobs CRUD', () => {
     expect(job.status).toBe('pending');
   });
 
+  it('rejects unknown engines and malformed input before enqueueing', async () => {
+    const unknownEngine = await app.inject({
+      method: 'POST',
+      url: '/api/v1/jobs',
+      payload: { engine: 'unknown', input: { prompt: 'test' } },
+    });
+    expect(unknownEngine.statusCode).toBe(400);
+
+    const arrayInput = await app.inject({
+      method: 'POST',
+      url: '/api/v1/jobs',
+      payload: { engine: 'story', input: ['not', 'an', 'object'] },
+    });
+    expect(arrayInput.statusCode).toBe(400);
+  });
+
+  it('rejects invalid job status updates at the API boundary', async () => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/jobs/nonexistent/status',
+      payload: { status: 'completed' },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+
   it('GET /api/v1/jobs/:id returns the created job', async () => {
     const createRes = await app.inject({
       method: 'POST',

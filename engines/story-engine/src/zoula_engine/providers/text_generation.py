@@ -33,15 +33,18 @@ def _client() -> tuple[OpenAI, str]:
     raise UnsupportedProvider(f"Unsupported provider: {settings.provider}")
 
 
-def generate_text(system_prompt: str, user_prompt: str) -> dict:
+def generate_text(system_prompt: str, user_prompt: str, json_mode: bool = False) -> dict:
     client, model = _client()
-    result = client.chat.completions.create(
-        model=model,
-        messages=[
+    request = {
+        "model": model,
+        "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
-        max_tokens=settings.max_output_tokens,
-    )
+        "max_tokens": settings.max_output_tokens,
+    }
+    if json_mode:
+        request["response_format"] = {"type": "json_object"}
+    result = client.chat.completions.create(**request)
     content = result.choices[0].message.content or ""
     return {"text": content, "provider": settings.provider, "model": model}

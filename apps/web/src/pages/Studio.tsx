@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { apiFetch } from '../lib/api.js';
 
 const API = '';
 
@@ -52,8 +53,8 @@ export default function Studio() {
     setLoading(true);
     try {
       const [cr, mr] = await Promise.all([
-        fetch(`${API}/api/v1/studio/campaigns`, { headers }).then(r => r.json()),
-        fetch(`${API}/api/v1/studio/members`, { headers }).then(r => r.json()),
+        apiFetch(`${API}/api/v1/studio/campaigns`, { headers }).then(r => r.json()),
+        apiFetch(`${API}/api/v1/studio/members`, { headers }).then(r => r.json()),
       ]);
       setCampaigns((cr as { campaigns: Campaign[] }).campaigns ?? []);
       setMembers((mr as { members: Member[] }).members ?? []);
@@ -66,7 +67,7 @@ export default function Studio() {
   async function createCampaign() {
     if (!newCampaign.title || !newCampaign.client) return;
     setSaving(true);
-    await fetch(`${API}/api/v1/studio/campaigns`, {
+    await apiFetch(`${API}/api/v1/studio/campaigns`, {
       method: 'POST', headers,
       body: JSON.stringify(newCampaign),
     });
@@ -79,7 +80,7 @@ export default function Studio() {
   async function createMember() {
     if (!newMember.name) return;
     setSaving(true);
-    await fetch(`${API}/api/v1/studio/members`, {
+    await apiFetch(`${API}/api/v1/studio/members`, {
       method: 'POST', headers,
       body: JSON.stringify(newMember),
     });
@@ -91,13 +92,13 @@ export default function Studio() {
 
   async function deleteCampaign(id: string) {
     if (!confirm('למחוק קמפיין?')) return;
-    await fetch(`${API}/api/v1/studio/campaigns/${id}`, { method: 'DELETE', headers });
+    await apiFetch(`${API}/api/v1/studio/campaigns/${id}`, { method: 'DELETE', headers });
     void loadAll();
   }
 
   async function deleteMember(id: string) {
     if (!confirm('להסיר חבר צוות?')) return;
-    await fetch(`${API}/api/v1/studio/members/${id}`, { method: 'DELETE', headers });
+    await apiFetch(`${API}/api/v1/studio/members/${id}`, { method: 'DELETE', headers });
     void loadAll();
   }
 

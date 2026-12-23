@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Job } from '@zula/contracts';
+import type { Job, ProductionJob } from '@zula/contracts';
+import { apiFetch } from '../lib/api.js';
 
 const statusLabel: Record<string, string> = {
   pending: 'ממתין',
   running: 'פועל',
   done: 'הושלם',
   failed: 'נכשל',
+  created: 'נוצר', validated: 'נבדק', queued: 'בתור', claimed: 'נלקח לעבודה', processing: 'בעבודה',
+  validating: 'בקרת תוצר', completed: 'הושלם', cancelled: 'בוטל', needs_revision: 'דורש תיקון', budget_exceeded: 'חריגת תקציב',
 };
 
 const statusBadge: Record<string, string> = {
@@ -13,19 +16,26 @@ const statusBadge: Record<string, string> = {
   running: 'badge-yellow',
   done: 'badge-green',
   failed: 'badge-red',
+  created: 'badge-muted', validated: 'badge-muted', queued: 'badge-muted', claimed: 'badge-yellow', processing: 'badge-yellow',
+  validating: 'badge-yellow', completed: 'badge-green', cancelled: 'badge-muted', needs_revision: 'badge-red', budget_exceeded: 'badge-red',
 };
 
 export function Jobs() {
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [productionJobs, setProductionJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(false);
   const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
-    fetch('/api/v1/jobs')
-      .then(r => r.json())
-      .then((d: { jobs: Job[] }) => { setJobs(d.jobs); setLoading(false); })
-      .catch(() => setLoading(false));
+    Promise.all([
+      apiFetch('/api/v1/jobs').then(r => r.ok ? r.json() as Promise<{ jobs: Job[] }> : { jobs: [] }),
+      apiFetch('/api/v1/production-jobs').then(r => r.ok ? r.json() as Promise<{ jobs: ProductionJob[] }> : { jobs: [] }),
+    ]).then(([legacy, production]) => {
+      setJobs(legacy.jobs);
+      setProductionJobs(production.jobs);
+      setLoading(false);
+    }).catch(() => setLoading(false));
   }, []);
 
   // SSE live updates
@@ -69,6 +79,29 @@ export function Jobs() {
           }} />
           {live ? 'עדכונים חיים' : 'לא מחובר'}
         </span>
+      </div>
+
+      <div className="card" style={{ marginBottom: '1rem' }}>
+        <h3 style={{ marginTop: 0 }}>הפקות — מנוע העבודות החדש</h3>
+        {productionJobs.length === 0 ? (
+          <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '1rem' }}>אין הפקות פעילות עדיין</p>
+        ) : (
+          <table>
+            <thead><tr><th>מזהה</th><th>פעולה</th><th>מנוע</th><th>סטטוס</th><th>ניסיונות</th><th>נוצר</th></tr></thead>
+            <tbody>
+              {productionJobs.map(job => (
+                <tr key={job.id}>
+                  <td style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{job.id.slice(0, 8)}…</td>
+                  <td>{job.operation}</td>
+                  <td>{job.engine}</td>
+                  <td><span className={`badge ${statusBadge[job.status] ?? 'badge-muted'}`}>{statusLabel[job.status] ?? job.status}</span></td>
+                  <td>{job.attempt_count}</td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{new Date(job.created_at).toLocaleString('he-IL')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       <div className="card">

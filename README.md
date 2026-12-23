@@ -8,22 +8,23 @@ ZOULA owns its repository, database, queue, workflows and runtime. NEXUS does no
 
 | Area | Status | Notes |
 |---|---|---|
-| Story / scene / character / dialogue | Implemented | FastAPI story engine; OpenAI or Gemini-compatible provider |
-| Job API and durable queue | Implemented in this branch | Fastify API, SQLite persistence, Redis/BullMQ worker |
-| NEXUS adapter | Implemented in this branch | Version 1.0, Bearer authentication, capability discovery, submit/status/cancel |
-| Image generation / editing | Implemented behind ComfyUI | Workflow/model availability depends on the connected ComfyUI instance |
-| Video generation | Implemented behind ComfyUI | WAN workflows; long-running jobs are polled by the worker |
-| Voice / lip-sync / editing / quality | Placeholder only | Explicitly reports degraded and rejects generation with HTTP 501; do not treat as production-ready |
-| Web workbench | Partial | Dashboard, campaigns/team, jobs, engines, and a Hebrew-first writers room; full screenplay/series bible/asset pipeline remains roadmap work |
+| Structured creative engine | Implemented foundation | Typed story, logline, synopsis, treatment, outline, beat sheet, character, scene, dialogue, series bible, screenplay, story review and continuity review outputs |
+| Creative projects/documents | Implemented foundation | Authenticated workspace projects, immutable document versions and draft-context retrieval |
+| Production job orchestration | Implemented foundation | SQLite idempotency, transactional outbox, BullMQ dispatch, attempts, hashed leases, heartbeat, fencing and expired-lease recovery |
+| Story production vertical slice | Implemented | Story Studio submits a production job, worker calls the Story Engine, validates structured output and saves it as a project document version |
+| Image/video generation | Existing ComfyUI adapters | Existing image/video workflows are available, but production-job artifact registration and validation are not yet integrated end-to-end |
+| Voice / lip-sync / editing / quality | Placeholder only | Explicitly reports degraded and rejects production jobs with HTTP 501; do not treat as production-ready |
+| Browser identity | Implemented foundation | One-time local owner bootstrap, scrypt password hashing, HttpOnly session cookie and CSRF protection |
+| Client-facing multi-user workspace | Not ready | Invitations, SSO/MFA, full RBAC and workspace scoping of legacy Studio routes remain unfinished |
+| Web workbench | Partial | Hebrew-first writers room, project selection, story generation and production job center; full screenplay, asset and post-production workspaces remain roadmap items |
 
-Capabilities are reported dynamically where provider/model availability can be checked. A service responding to health does not imply every feature is available.
-
+Passing CI proves builds and automated tests. It does not prove live provider, ComfyUI, GPU, Lip-Sync or production deployment quality.
 ## Architecture
 
 - `apps/web`: React PWA, Hebrew-first and RTL.
-- `apps/api`: Fastify API, auth, rate limiting, SQLite job and studio persistence.
-- `apps/worker`: BullMQ worker; dispatches jobs to independent engines.
-- `engines/story-engine`: Python FastAPI story generation via OpenAI or Gemini.
+- `apps/api`: Fastify API, local session auth, workspace/project APIs, SQLite migrations, production-job orchestration, transactional outbox and path-safe local artifact storage.
+- `apps/worker`: BullMQ worker; handles legacy jobs and leased production-job attempts with heartbeat/fencing callbacks.
+- `engines/story-engine`: Python FastAPI structured creative generation/review via OpenAI or Gemini.
 - `engines/image-engine` / `engines/video-engine`: Python services backed by `packages/comfyui-adapter`.
 - `packages/comfyui-adapter`: ComfyUI client, validated workflow templates, job tracking and artifact metadata.
 - `engines/voice-engine`, `lipsync-engine`, `editing-engine`, `quality-engine`: declared extension points currently marked as placeholders.
@@ -66,13 +67,13 @@ pnpm --filter @zula/worker dev
 pnpm --filter @zula/web dev
 ```
 
-Copy `.env.example` to `.env`. Set `ZULA_API_SECRET` to a random value of at least 32 characters. Set `ZOULA_PROVIDER` and the matching `OPENAI_API_KEY` or `GEMINI_API_KEY`. The API persists data to `./data/zula.db` by default.
+Copy `.env.example` to `.env`. Set three independent random values: `ZULA_API_SECRET`, `ZULA_WORKER_SECRET` and the one-time `ZULA_BOOTSTRAP_TOKEN`. Set `ZOULA_PROVIDER` and the matching `OPENAI_API_KEY` or `GEMINI_API_KEY`. See `docs/LOCAL_SETUP.md` for first-owner setup. The API persists data to `./data/zula.db` by default.
 
 ## Docker Compose
 
 ```bash
 cp .env.example .env
-# Edit .env: set strong ZULA_API_SECRET and provider credentials.
+# Edit .env: set independent strong API/worker/bootstrap secrets and provider credentials.
 docker compose up --build -d
 ```
 
@@ -118,9 +119,14 @@ NEXUS integration is staged independently from ZOULA deployment. Do not mark the
 
 ## Security and operations
 
-- Never commit `.env`, provider keys, NEXUS secrets, generated media, or database files.
-- Production API startup fails unless `ZULA_API_SECRET` is at least 32 characters.
-- Browser UI requests are accepted only from configured local UI origins; service-to-service calls use Bearer tokens.
+- Never commit .env, provider keys, NEXUS secrets, generated media, or database files.
+- Production API startup requires independent ZULA_API_SECRET and ZULA_WORKER_SECRET values of at least 32 characters.
+- Browser login uses an HttpOnly SameSite session cookie and CSRF header; project/document APIs enforce active workspace membership.
+- Remove ZULA_BOOTSTRAP_TOKEN from .env after creating the first owner.
+- Worker lease tokens are hashed at rest; stale worker callbacks are rejected by lease token and epoch.
+- Provider outcomes that may have been billed but whose response was lost are not automatically retried.
 - ComfyUI is unauthenticated by default and must remain on a trusted local/private network.
-- Queue cancellation is supported only before a worker claims the job.
-- Run CI and a live provider/ComfyUI integration test before promoting a release.
+- Legacy Studio campaign/member/task/asset routes are not yet ready for untrusted multi-user/client access.
+- Media production jobs require ready registered artifacts; the upload/registration path is still under development.
+- Run CI and a live provider/ComfyUI/GPU integration test before promoting a release.
+- See docs/CLAUDE_HANDOFF.md for implementation boundaries and the next engineering tasks.
