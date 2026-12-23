@@ -45,6 +45,25 @@ const TASKS: Array<{ value: CreativeTask; label: string }> = [
   { value: 'dialogue', label: 'כתיבת דיאלוג' },
 ];
 
+function formatStructuredContent(value: unknown, depth = 0): string {
+  const indent = '  '.repeat(depth);
+  if (value === null || value === undefined) return '';
+  if (Array.isArray(value)) {
+    return value.map((item, index) => {
+      const rendered = formatStructuredContent(item, depth + 1);
+      return `${indent}${index + 1}. ${rendered.trim()}`;
+    }).join('\n');
+  }
+  if (typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>).map(([key, item]) => {
+      const label = key.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+      const rendered = formatStructuredContent(item, depth + 1);
+      return `${indent}${label}\n${rendered}`;
+    }).join('\n\n');
+  }
+  return `${indent}${String(value)}`;
+}
+
 const inputStyle: CSSProperties = {
   width: '100%', boxSizing: 'border-box', background: '#111827', color: '#f8fafc',
   border: '1px solid #334155', borderRadius: 10, padding: '0.8rem 0.9rem', fontSize: '0.95rem',
@@ -163,7 +182,7 @@ export function StoryStudio() {
         if (!check.ok) throw new Error('לא ניתן לקרוא את מצב המשימה');
         const job = await check.json() as ZulaJob;
         if (job.status === 'completed') {
-          setResult(job.result?.content ?? job.result?.text ?? 'המשימה הסתיימה ללא טקסט פלט.');
+          setResult(job.result?.structured ? formatStructuredContent(job.result.structured) : job.result?.content ?? job.result?.text ?? 'המשימה הסתיימה ללא טקסט פלט.');
           setProvider([job.result?.provider, job.result?.model].filter(Boolean).join(' · '));
           if (job.result?.structured) {
             const documentKind: Record<CreativeTask, string> = {
@@ -182,7 +201,7 @@ export function StoryStudio() {
             const documentBody = existingDocument
               ? {
                   content: job.result.structured,
-                  content_text: job.result.content ?? job.result.text ?? '',
+                  content_text: job.result.structured ? formatStructuredContent(job.result.structured) : job.result.content ?? job.result.text ?? '',
                   source: 'ai',
                 }
               : {
