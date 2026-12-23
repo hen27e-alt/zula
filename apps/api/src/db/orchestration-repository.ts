@@ -587,3 +587,15 @@ export function claimProductionJobById(
     throw error;
   }
 }
+
+
+export function listProductionJobsForUser(database: SqliteDatabase, userId: string): ProductionJob[] {
+  const rows = database.prepare(
+    `SELECT j.* FROM production_jobs j
+     JOIN workspace_memberships m ON m.workspace_id = j.workspace_id
+     JOIN workspaces w ON w.id = j.workspace_id
+     WHERE m.user_id = ? AND m.status = 'active' AND w.status = 'active'
+     ORDER BY j.created_at DESC LIMIT 200`
+  ).all(userId);
+  return rows.map(rowToJob);
+}
