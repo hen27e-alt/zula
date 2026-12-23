@@ -160,3 +160,11 @@ export interface CreateCreativeDocumentRequest {
   content_text?: string;
   source?: 'human' | 'ai' | 'import';
 }
+
+
+export interface CreateCreativeDocumentVersionRequest {
+  content: Record<string, unknown>;
+  content_text?: string;
+  source?: 'human' | 'ai' | 'import';
+  generation_id?: Id;
+}
