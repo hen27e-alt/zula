@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Job, JobStatus, CreateJobRequest, JobListResponse } from '@zula/contracts';
-import { createJob, getJob, listJobs, deleteJob, updateJobStatus } from '../db/store.js';
+import { createJob, getJob, listJobs, deleteJob, updateJobStatus, createScript } from '../db/store.js';
 import { cancelQueuedJob } from '../queue.js';
 import { emitJobEvent } from './events.js';
 import { enqueueJob } from '../queue.js';
@@ -49,6 +49,25 @@ export async function jobsRouter(app: FastifyInstance): Promise<void> {
       const updated = updateJobStatus(req.params.id, status as JobStatus, output, error);
       if (!updated) return reply.code(404).send({ error: 'Job not found' });
       emitJobEvent(updated.id, status, updated);
+
+      // Phase 3: auto-save story output as Script when job has _project_id metadata
+      if (status === 'done' && output && updated.engine === 'story') {
+        const inp = updated.input as Record<string, unknown> | undefined;
+        const proj_id = typeof inp?.['_project_id'] === 'string' ? inp['_project_id'] : null;
+        const content = typeof output['content'] === 'string' ? output['content']
+          : typeof output['text'] === 'string' ? output['text'] : null;
+        if (proj_id && content) {
+          try {
+            createScript({
+              project_id: proj_id,
+              ...(typeof inp?.['_scene_id'] === 'string' ? { scene_id: inp['_scene_id'] } : {}),
+              content,
+              notes: `Auto-saved from job ${updated.id} · ${String(output['provider'] ?? '')} ${String(output['model'] ?? '')}`.trim(),
+            });
+          } catch { /* non-fatal */ }
+        }
+      }
+
       return reply.code(200).send(updated);
     }
   );

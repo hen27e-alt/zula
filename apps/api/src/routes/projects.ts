@@ -6,6 +6,11 @@ import {
   createScript, listScripts, getScript, approveScript,
   createEpisode, listEpisodes, getEpisode,
 } from '../db/store.js';
+import { createJob, updateJobStatus } from '../db/store.js';
+import { enqueueJob } from '../queue.js';
+import { emitJobEvent } from './events.js';
+
+const STORY_ENGINE_URL = process.env['STORY_ENGINE_URL'] ?? 'http://127.0.0.1:8000';
 
 export const projectsRouter: FastifyPluginAsync = async (app) => {
 
@@ -102,6 +107,68 @@ export const projectsRouter: FastifyPluginAsync = async (app) => {
   app.post('/scripts/:id/approve', async (req, reply) => {
     const s = approveScript((req.params as { id: string }).id);
     return s ? s : reply.code(404).send({ error: 'not found' });
+  });
+
+  // ---- Script export ----
+  app.get('/scripts/:id/export', async (req, reply) => {
+    const s = getScript((req.params as { id: string }).id);
+    if (!s) return reply.code(404).send({ error: 'not found' });
+    const lines = [
+      `ZOULA Script Export`,
+      `Version: ${s.version}  Status: ${s.status}`,
+      `Project: ${s.project_id}${s.scene_id ? `  Scene: ${s.scene_id}` : ''}`,
+      `Created: ${s.created_at}`,
+      s.notes ? `Notes: ${s.notes}` : '',
+      '',
+      '─'.repeat(60),
+      '',
+      s.content,
+    ].filter((l) => l !== undefined);
+    void reply.header('Content-Type', 'text/plain; charset=utf-8');
+    return reply.send(lines.join('\n'));
+  });
+
+  // ---- Script AI generation (Phase 3) ----
+  app.post('/projects/:project_id/generate-script', async (req, reply) => {
+    const { project_id } = req.params as { project_id: string };
+    const project = getProject(project_id);
+    if (!project) return reply.code(404).send({ error: 'Project not found' });
+
+    const body = req.body as Record<string, unknown>;
+    if (!body['brief']) return reply.code(400).send({ error: 'brief is required' });
+
+    // Build context from project + optionally scene
+    let context = `Project: ${project.title}`;
+    if (project.genre) context += ` | Genre: ${project.genre}`;
+    if (project.logline) context += ` | Logline: ${project.logline}`;
+    const scene_id = typeof body['scene_id'] === 'string' ? body['scene_id'] : undefined;
+
+    // Create a job in DB and queue it; input carries project_id/scene_id so the
+    // status callback can auto-save the generated text as a Script.
+    const job = createJob({
+      engine: 'story',
+      input: {
+        task: typeof body['task'] === 'string' ? body['task'] : 'script',
+        brief: String(body['brief']),
+        language: typeof body['language'] === 'string' ? body['language'] : (project.language ?? 'Hebrew'),
+        ...(project.genre ? { genre: project.genre } : {}),
+        ...(typeof body['tone'] === 'string' ? { tone: body['tone'] } : {}),
+        context,
+        // Metadata for auto-save (not sent to engine)
+        _project_id: project_id,
+        ...(scene_id ? { _scene_id: scene_id } : {}),
+      },
+    });
+
+    try {
+      await enqueueJob(job, 'normal');
+    } catch {
+      updateJobStatus(job.id, 'failed', undefined, 'QUEUE_UNAVAILABLE');
+      return reply.code(503).send({ error: 'Job queue unavailable' });
+    }
+
+    emitJobEvent(job.id, 'created', job);
+    return reply.code(202).send({ job_id: job.id, project_id, ...(scene_id ? { scene_id } : {}) });
   });
 
   // ---- Episodes ----

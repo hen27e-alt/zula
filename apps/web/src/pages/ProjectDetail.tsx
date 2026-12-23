@@ -1,0 +1,330 @@
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+
+interface Project {
+  id: string; title: string; type: string; status: string; language: string;
+  genre?: string; logline?: string; bible?: string; created_at: string;
+}
+interface Character {
+  id: string; name: string; role: string; age?: number;
+  description?: string; appearance?: string; voice_description?: string;
+}
+interface Scene {
+  id: string; scene_number: number; title?: string; location?: string;
+  time_of_day?: string; description?: string; status: string; episode_id?: string;
+}
+interface Script {
+  id: string; version: number; status: string; content: string; notes?: string;
+  scene_id?: string; created_at: string;
+}
+interface Episode {
+  id: string; episode_number: number; season_number?: number; title?: string; status: string;
+}
+
+type Tab = 'overview' | 'characters' | 'scenes' | 'scripts' | 'generate';
+
+const inp: React.CSSProperties = {
+  width: '100%', boxSizing: 'border-box', background: '#111827', color: '#f8fafc',
+  border: '1px solid #334155', borderRadius: 9, padding: '0.65rem 0.85rem', fontSize: '0.9rem',
+};
+const btn = (primary = true): React.CSSProperties => ({
+  background: primary ? '#2563eb' : 'transparent', color: primary ? '#fff' : '#94a3b8',
+  border: primary ? 'none' : '1px solid #334155', borderRadius: 9,
+  padding: '0.6rem 1.1rem', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem',
+});
+
+export function ProjectDetail() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [project, setProject] = useState<Project | null>(null);
+  const [characters, setCharacters] = useState<Character[]>([]);
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [scripts, setScripts] = useState<Script[]>([]);
+  const [episodes, setEpisodes] = useState<Episode[]>([]);
+  const [tab, setTab] = useState<Tab>('overview');
+  const [loading, setLoading] = useState(true);
+
+  // Generate state
+  const [genBrief, setGenBrief] = useState('');
+  const [genTask, setGenTask] = useState('script');
+  const [genSceneId, setGenSceneId] = useState('');
+  const [genTone, setGenTone] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [genStatus, setGenStatus] = useState('');
+  const [genResult, setGenResult] = useState('');
+
+  // Add character state
+  const [charName, setCharName] = useState('');
+  const [charRole, setCharRole] = useState('protagonist');
+  const [charDesc, setCharDesc] = useState('');
+  const [addingChar, setAddingChar] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    setLoading(true);
+    try {
+      const [proj, chars, sc, scr, eps] = await Promise.all([
+        fetch(`/api/v1/projects/${id}`).then((r) => r.ok ? r.json() as Promise<Project> : null),
+        fetch(`/api/v1/projects/${id}/characters`).then((r) => r.ok ? r.json() as Promise<Character[]> : []),
+        fetch(`/api/v1/projects/${id}/scenes`).then((r) => r.ok ? r.json() as Promise<Scene[]> : []),
+        fetch(`/api/v1/projects/${id}/scripts`).then((r) => r.ok ? r.json() as Promise<Script[]> : []),
+        fetch(`/api/v1/projects/${id}/episodes`).then((r) => r.ok ? r.json() as Promise<Episode[]> : []),
+      ]);
+      if (!proj) { navigate('/projects'); return; }
+      setProject(proj);
+      setCharacters(chars as Character[]);
+      setScenes(sc as Scene[]);
+      setScripts(scr as Script[]);
+      setEpisodes(eps as Episode[]);
+    } finally { setLoading(false); }
+  }, [id, navigate]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function addCharacter() {
+    if (!charName.trim() || !id) return;
+    const res = await fetch(`/api/v1/projects/${id}/characters`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: charName.trim(), role: charRole, description: charDesc.trim() || undefined }),
+    });
+    if (res.ok) {
+      const newChar = await res.json() as Character;
+      setCharacters((prev) => [...prev, newChar]);
+      setCharName(''); setCharDesc(''); setAddingChar(false);
+    }
+  }
+
+  async function deleteCharacter(charId: string) {
+    await fetch(`/api/v1/characters/${charId}`, { method: 'DELETE' });
+    setCharacters((prev) => prev.filter((c) => c.id !== charId));
+  }
+
+  async function approveScript(scriptId: string) {
+    const res = await fetch(`/api/v1/scripts/${scriptId}/approve`, { method: 'POST' });
+    if (res.ok) setScripts((prev) => prev.map((s) => s.id === scriptId ? { ...s, status: 'approved' } : s));
+  }
+
+  async function generateScript() {
+    if (!genBrief.trim() || !id) return;
+    setGenerating(true); setGenResult(''); setGenStatus('שולח לתור...');
+    try {
+      const res = await fetch(`/api/v1/projects/${id}/generate-script`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          task: genTask, brief: genBrief.trim(),
+          ...(genSceneId ? { scene_id: genSceneId } : {}),
+          ...(genTone ? { tone: genTone } : {}),
+        }),
+      });
+      if (!res.ok) { setGenStatus('שגיאה ביצירת משימה'); return; }
+      const { job_id } = await res.json() as { job_id: string };
+      setGenStatus('ZOULA עובדת...');
+      for (let i = 0; i < 300; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const check = await fetch(`/api/v1/jobs/${encodeURIComponent(job_id)}`);
+        if (!check.ok) continue;
+        const job = await check.json() as { status: string; output?: { content?: string; text?: string; provider?: string; model?: string } };
+        if (job.status === 'done') {
+          const text = job.output?.content ?? job.output?.text ?? '';
+          setGenResult(text);
+          setGenStatus(`הושלם · ${[job.output?.provider, job.output?.model].filter(Boolean).join(' ')}`);
+          await load(); // refresh scripts list
+          return;
+        }
+        if (job.status === 'failed') { setGenStatus('היצירה נכשלה'); return; }
+      }
+      setGenStatus('פג זמן — בדוק במשימות');
+    } finally { setGenerating(false); }
+  }
+
+  if (loading) return <p style={{ color: '#64748b', direction: 'rtl' }}>טוען...</p>;
+  if (!project) return null;
+
+  const TABS: { key: Tab; label: string }[] = [
+    { key: 'overview', label: 'סקירה' },
+    { key: 'characters', label: `דמויות (${characters.length})` },
+    { key: 'scenes', label: `סצנות (${scenes.length})` },
+    { key: 'scripts', label: `תסריטים (${scripts.length})` },
+    { key: 'generate', label: '✦ צור תסריט' },
+  ];
+
+  return (
+    <section style={{ direction: 'rtl', color: '#e5e7eb', maxWidth: 1100, margin: '0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.2rem' }}>
+        <button onClick={() => navigate('/projects')} style={{ ...btn(false), padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>← חזרה</button>
+        <div>
+          <div style={{ color: '#38bdf8', fontSize: '0.75rem', letterSpacing: '0.12em', fontWeight: 700 }}>PROJECT DETAIL</div>
+          <h1 style={{ margin: 0, fontSize: '1.6rem', color: '#f8fafc' }}>{project.title}</h1>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 6, marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+        {TABS.map((t) => (
+          <button key={t.key} onClick={() => setTab(t.key)} style={{
+            background: tab === t.key ? '#2563eb' : '#172033',
+            color: tab === t.key ? '#fff' : '#94a3b8',
+            border: `1px solid ${tab === t.key ? '#2563eb' : '#29364d'}`,
+            borderRadius: 9, padding: '0.5rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.88rem',
+          }}>{t.label}</button>
+        ))}
+      </div>
+
+      {/* Overview Tab */}
+      {tab === 'overview' && (
+        <div style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 14, padding: '1.4rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16, marginBottom: 16 }}>
+            {[
+              ['סוג', project.type], ['שפה', project.language], ['ז׳אנר', project.genre ?? '—'],
+              ['דמויות', characters.length], ['סצנות', scenes.length], ['תסריטים', scripts.length],
+            ].map(([k, v]) => (
+              <div key={String(k)} style={{ background: '#111827', borderRadius: 10, padding: '0.9rem' }}>
+                <div style={{ color: '#64748b', fontSize: '0.75rem', marginBottom: 4 }}>{k}</div>
+                <div style={{ color: '#f1f5f9', fontWeight: 600 }}>{v}</div>
+              </div>
+            ))}
+          </div>
+          {project.logline && <p style={{ color: '#cbd5e1', lineHeight: 1.7, margin: 0 }}><strong style={{ color: '#94a3b8' }}>Logline:</strong> {project.logline}</p>}
+          {episodes.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <h3 style={{ color: '#94a3b8', fontSize: '0.85rem', marginBottom: 8 }}>פרקים ({episodes.length})</h3>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {episodes.map((ep) => (
+                  <div key={ep.id} style={{ background: '#1e293b', borderRadius: 8, padding: '0.5rem 0.9rem', fontSize: '0.85rem', color: '#cbd5e1' }}>
+                    פרק {ep.episode_number}{ep.title ? ` — ${ep.title}` : ''}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Characters Tab */}
+      {tab === 'characters' && (
+        <div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12, marginBottom: 14 }}>
+            {characters.map((c) => (
+              <div key={c.id} style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 12, padding: '1rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <strong style={{ color: '#f1f5f9' }}>{c.name}</strong>
+                  <button onClick={() => void deleteCharacter(c.id)} style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer' }}>×</button>
+                </div>
+                <span style={{ background: '#1e293b', borderRadius: 6, padding: '2px 8px', fontSize: '0.75rem', color: '#94a3b8' }}>{c.role}</span>
+                {c.description && <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '8px 0 0', lineHeight: 1.5 }}>{c.description}</p>}
+              </div>
+            ))}
+          </div>
+          {addingChar ? (
+            <div style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 12, padding: '1.1rem' }}>
+              <h3 style={{ marginTop: 0, color: '#f8fafc' }}>הוסף דמות</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+                <input value={charName} onChange={(e) => setCharName(e.target.value)} placeholder="שם הדמות *" style={inp} />
+                <select value={charRole} onChange={(e) => setCharRole(e.target.value)} style={inp}>
+                  {['protagonist', 'antagonist', 'supporting', 'minor'].map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </div>
+              <textarea value={charDesc} onChange={(e) => setCharDesc(e.target.value)} rows={2} placeholder="תיאור הדמות..." style={{ ...inp, resize: 'vertical', marginBottom: 10 }} />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={() => void addCharacter()} disabled={!charName.trim()} style={btn()}>הוסף</button>
+                <button onClick={() => setAddingChar(false)} style={btn(false)}>ביטול</button>
+              </div>
+            </div>
+          ) : (
+            <button onClick={() => setAddingChar(true)} style={btn()}>+ הוסף דמות</button>
+          )}
+        </div>
+      )}
+
+      {/* Scenes Tab */}
+      {tab === 'scenes' && (
+        <div>
+          {scenes.length === 0 ? (
+            <p style={{ color: '#64748b' }}>אין סצנות עדיין. ניתן ליצור מדף ״צור תסריט״.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {scenes.map((s) => (
+                <div key={s.id} style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 12, padding: '1rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ color: '#f1f5f9' }}>סצנה {s.scene_number}{s.title ? ` — ${s.title}` : ''}</strong>
+                    <span style={{ background: '#1e293b', borderRadius: 6, padding: '2px 8px', fontSize: '0.75rem', color: '#94a3b8' }}>{s.status}</span>
+                  </div>
+                  {s.location && <p style={{ color: '#94a3b8', margin: '6px 0 0', fontSize: '0.85rem' }}>{s.location} · {s.time_of_day}</p>}
+                  {s.description && <p style={{ color: '#64748b', margin: '4px 0 0', fontSize: '0.82rem', lineHeight: 1.5 }}>{s.description}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Scripts Tab */}
+      {tab === 'scripts' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {scripts.length === 0 ? (
+            <p style={{ color: '#64748b' }}>אין תסריטים עדיין. לחץ על ״צור תסריט״ כדי ליצור את הראשון.</p>
+          ) : scripts.map((s) => (
+            <div key={s.id} style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 12, padding: '1.1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <span style={{ color: '#94a3b8', fontSize: '0.82rem' }}>גרסה {s.version} · {new Date(s.created_at).toLocaleDateString('he-IL')}</span>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <span style={{ background: s.status === 'approved' ? '#16a34a33' : '#1e293b', color: s.status === 'approved' ? '#86efac' : '#94a3b8', borderRadius: 6, padding: '2px 10px', fontSize: '0.75rem' }}>{s.status}</span>
+                  {s.status !== 'approved' && (
+                    <button onClick={() => void approveScript(s.id)} style={{ ...btn(), padding: '0.3rem 0.7rem', fontSize: '0.78rem' }}>אשר</button>
+                  )}
+                  <a href={`/api/v1/scripts/${s.id}/export`} download={`script-v${s.version}.txt`}
+                    style={{ ...btn(false), padding: '0.3rem 0.7rem', fontSize: '0.78rem', textDecoration: 'none' }}>↓ ייצוא</a>
+                </div>
+              </div>
+              {s.notes && <p style={{ color: '#475569', fontSize: '0.78rem', margin: '0 0 8px' }}>{s.notes}</p>}
+              <pre style={{ whiteSpace: 'pre-wrap', margin: 0, color: '#e2e8f0', lineHeight: 1.8, fontSize: '0.9rem', fontFamily: 'inherit', maxHeight: 300, overflow: 'auto' }}>{s.content}</pre>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Generate Tab */}
+      {tab === 'generate' && (
+        <div style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 14, padding: '1.4rem' }}>
+          <h2 style={{ marginTop: 0, color: '#f8fafc' }}>צור תסריט עם ZOULA AI</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+            <div>
+              <label style={{ display: 'block', marginBottom: 6, color: '#cbd5e1', fontSize: '0.85rem' }}>סוג המשימה</label>
+              <select value={genTask} onChange={(e) => setGenTask(e.target.value)} style={inp}>
+                <option value="script">תסריט סצנה</option>
+                <option value="story">סיפור / פרק</option>
+                <option value="dialogue">דיאלוג</option>
+                <option value="character">פיתוח דמות</option>
+                <option value="scene">תיאור סצנה</option>
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: 6, color: '#cbd5e1', fontSize: '0.85rem' }}>סצנה (אופציונלי)</label>
+              <select value={genSceneId} onChange={(e) => setGenSceneId(e.target.value)} style={inp}>
+                <option value="">— כללי —</option>
+                {scenes.map((s) => <option key={s.id} value={s.id}>סצנה {s.scene_number}{s.title ? ` - ${s.title}` : ''}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: 6, color: '#cbd5e1', fontSize: '0.85rem' }}>טון</label>
+              <input value={genTone} onChange={(e) => setGenTone(e.target.value)} placeholder="ריאליסטי, אפל, קומי..." style={inp} />
+            </div>
+          </div>
+          <label style={{ display: 'block', marginBottom: 6, color: '#cbd5e1', fontSize: '0.85rem' }}>בריף *</label>
+          <textarea
+            value={genBrief} onChange={(e) => setGenBrief(e.target.value)} rows={5}
+            placeholder={`תאר מה אתה רוצה. ההקשר של הפרויקט (${project.title}${project.genre ? `, ${project.genre}` : ''}) יועבר אוטומטית ל-AI.`}
+            style={{ ...inp, resize: 'vertical', lineHeight: 1.7, marginBottom: 14 }}
+          />
+          <button
+            onClick={() => void generateScript()} disabled={generating || genBrief.trim().length < 3}
+            style={{ ...btn(), background: generating ? '#475569' : '#2563eb', marginBottom: 10 }}
+          >{generating ? 'ZOULA עובדת...' : 'צור עכשיו'}</button>
+          {genStatus && <p style={{ color: genResult ? '#86efac' : '#93c5fd', margin: '0 0 12px' }}>{genStatus}</p>}
+          {genResult && (
+            <pre style={{ whiteSpace: 'pre-wrap', background: '#111827', borderRadius: 10, padding: '1rem', color: '#e2e8f0', lineHeight: 1.8, fontSize: '0.9rem', fontFamily: 'inherit', maxHeight: 400, overflow: 'auto', margin: 0 }}>{genResult}</pre>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
