@@ -40,6 +40,7 @@ describe('creative domain migrations', () => {
     expect(names.has('generations')).toBe(true);
     expect(names.has('job_outbox')).toBe(true);
     expect(names.has('job_progress_events')).toBe(true);
+    expect(names.has('auth_sessions')).toBe(true);
   });
 
   it('is safe to run more than once', () => {
@@ -48,7 +49,7 @@ describe('creative domain migrations', () => {
     runMigrations(database);
 
     const rows = database.prepare('SELECT version FROM schema_migrations').all();
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
   });
 
   it('enforces workspace membership uniqueness and foreign keys', () => {
