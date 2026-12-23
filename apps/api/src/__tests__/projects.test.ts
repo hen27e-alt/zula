@@ -93,7 +93,7 @@ describe('authenticated creative project APIs', () => {
     );
   });
 
-  it('does not expose a project outside the user's workspace membership', async () => {
+  it("does not expose a project outside the user's workspace membership", async () => {
     mocks.getCreativeProjectForUser.mockReturnValue(null);
     const response = await app.inject({
       method: 'GET',
