@@ -591,7 +591,9 @@ export function createCreativeDocument(
   userId: string,
   request: CreateCreativeDocumentRequest,
 ): { document: CreativeDocument; version: CreativeDocumentVersion } {
-  if (!getCreativeProjectForUser(projectId, userId)) throw new Error('PROJECT_NOT_FOUND');
+  const project = getCreativeProjectForUser(projectId, userId);
+  if (!project) throw new Error('PROJECT_NOT_FOUND');
+  if (!canCreateInWorkspace(userId, project.workspace_id)) throw new Error('PROJECT_FORBIDDEN');
   const now = new Date().toISOString();
   const documentId = uuidv4();
   const versionId = uuidv4();
@@ -678,7 +680,9 @@ export function createCreativeDocumentVersion(
   userId: string,
   request: CreateCreativeDocumentVersionRequest,
 ): CreativeDocumentVersion {
-  if (!getCreativeProjectForUser(projectId, userId)) throw new Error('PROJECT_NOT_FOUND');
+  const project = getCreativeProjectForUser(projectId, userId);
+  if (!project) throw new Error('PROJECT_NOT_FOUND');
+  if (!canCreateInWorkspace(userId, project.workspace_id)) throw new Error('PROJECT_FORBIDDEN');
   const database = db();
   const document = database.prepare(
     'SELECT id FROM creative_documents WHERE id = ? AND project_id = ?'
