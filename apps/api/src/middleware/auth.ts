@@ -35,7 +35,7 @@ export async function authMiddleware(req: FastifyRequest, reply: FastifyReply): 
   const path = req.url.split('?')[0] ?? req.url;
   if (PUBLIC_PATHS.has(path)) return;
 
-  const isWorkerCallback = /^\/api\/v1\/jobs\/[^/]+\/status$/.test(path);
+  const isWorkerCallback = /^\/api\/v1\/jobs\/[^/]+\/status$/.test(path) || /^\/api\/v1\/production-jobs\/[^/]+\/(?:claim|attempts\/[^/]+\/(?:start|heartbeat|complete|fail))$/.test(path);
   const bearer = req.headers.authorization?.startsWith('Bearer ')
     ? req.headers.authorization.slice(7)
     : '';
