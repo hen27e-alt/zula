@@ -95,7 +95,8 @@ export async function projectsRouter(app: FastifyInstance): Promise<void> {
       return reply.code(201).send(
         createCreativeDocument(req.params.id, req.authPrincipal.user_id, req.body),
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === 'PROJECT_FORBIDDEN') return reply.code(403).send({ error: 'Project edit access denied' });
       return reply.code(404).send({ error: 'Project not found' });
     }
   });
@@ -112,7 +113,8 @@ export async function projectsRouter(app: FastifyInstance): Promise<void> {
             req.authPrincipal.user_id,
           ),
         };
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.message === 'PROJECT_FORBIDDEN') return reply.code(403).send({ error: 'Project edit access denied' });
         return reply.code(404).send({ error: 'Document not found' });
       }
     },
