@@ -24,6 +24,11 @@ interface AuthContext {
   workspace_memberships: Array<{ workspace_id: string; workspace_name: string; role: string }>;
 }
 
+interface ProjectDocumentRecord {
+  document: { kind: string; title: string; language: string };
+  current_version: { version: number; content: Record<string, unknown>; content_text?: string } | null;
+}
+
 const TASKS: Array<{ value: CreativeTask; label: string }> = [
   { value: 'story', label: 'פיתוח סיפור' },
   { value: 'logline', label: 'Logline — משפט עלילה' },
@@ -122,6 +127,16 @@ export function StoryStudio() {
     setProvider('');
     setStatus('יוצר משימה...');
     try {
+      let projectContext = '';
+      const contextResponse = await apiFetch(`/api/v1/projects/${encodeURIComponent(projectId)}/documents`);
+      if (contextResponse.ok) {
+        const contextBody = await contextResponse.json() as { documents: ProjectDocumentRecord[] };
+        projectContext = (contextBody.documents ?? []).slice(0, 8).map(item => {
+          const version = item.current_version;
+          const body = version?.content_text ?? JSON.stringify(version?.content ?? {});
+          return `[${item.document.kind} | ${item.document.title} | v${version?.version ?? 0}]\n${body}`;
+        }).join('\n\n').slice(0, 7000);
+      }
       const response = await apiFetch('/api/v1/production-jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -130,7 +145,7 @@ export function StoryStudio() {
           engine: 'story',
           operation: `creative.${task}`,
           idempotency_key: crypto.randomUUID(),
-          input: { task, brief: brief.trim(), language, ...(genre ? { genre } : {}), ...(tone ? { tone } : {}) },
+          input: { task, brief: brief.trim(), language, ...(genre ? { genre } : {}), ...(tone ? { tone } : {}), ...(projectContext ? { context: `Existing project documents (treat as drafts unless explicitly approved):\n${projectContext}` } : {}) },
         }),
       });
       if (!response.ok) throw new Error((await response.text()).slice(0, 300) || 'לא ניתן ליצור משימה');
