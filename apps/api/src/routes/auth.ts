@@ -77,6 +77,10 @@ function clearSessionCookies(reply: FastifyReply): void {
 }
 
 export async function authRouter(app: FastifyInstance): Promise<void> {
+  app.get('/status', async () => ({
+    owner_initialized: countUsers() > 0,
+  }));
+
   app.post<{
     Body: { email: string; display_name: string; password: string; workspace_name: string };
   }>('/bootstrap', {
