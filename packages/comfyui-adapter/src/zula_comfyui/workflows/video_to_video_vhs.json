@@ -1,0 +1,44 @@
+{
+  "_meta": {
+    "id": "video_to_video_vhs",
+    "task": "video_to_video",
+    "tasks": ["video_to_video"],
+    "engine": "video",
+    "title": "Video to video (VideoHelperSuite + WAN 2.2 I2V 14B)",
+    "output": "video",
+    "quality": "high",
+    "models": [
+      ["diffusion_models", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"],
+      ["diffusion_models", "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors"],
+      ["loras", "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors"],
+      ["loras", "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors"],
+      ["text_encoders", "umt5_xxl_fp8_e4m3fn_scaled.safetensors"],
+      ["vae", "wan_2.1_vae.safetensors"]
+    ]
+  },
+  "_params": {
+    "video":       {"node": "1", "input": "video",            "type": "image"},
+    "prompt":      {"node": "3", "input": "clip_l",           "type": "string"},
+    "frame_load_cap": {"node": "1", "input": "frame_load_cap","type": "int", "min": 1, "max": 300, "step": 1},
+    "width":       {"node": "10", "input": "width",           "type": "int",   "min": 256, "max": 1280, "step": 32},
+    "height":      {"node": "10", "input": "height",          "type": "int",   "min": 256, "max": 720,  "step": 32},
+    "length":      {"node": "10", "input": "video_length",    "type": "int",   "min": 8,   "max": 128,  "step": 4},
+    "seed":        {"node": "12", "input": "noise_seed",      "type": "seed"},
+    "fps":         {"node": "20", "input": "fps",             "type": "int",   "min": 8,   "max": 30,   "step": 1},
+    "prefix":      {"node": "20", "input": "filename_prefix", "type": "string"}
+  },
+  "1":  {"class_type": "VHS_LoadVideo",          "inputs": {"video": "input.mp4", "force_rate": 0, "force_size": "Disabled", "custom_width": 512, "custom_height": 512, "frame_load_cap": 32, "skip_first_frames": 0, "select_every_nth": 1, "unique_id": 1}},
+  "2":  {"class_type": "VHS_GetImageCount",      "inputs": {"images": ["1", 0]}},
+  "3":  {"class_type": "WanTextEncode",          "inputs": {"clip_l": "smooth cinematic motion, high quality", "t5xxl": ["4", 0]}},
+  "4":  {"class_type": "UMT5XXLLoader",          "inputs": {"model_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "dtype": "fp8_e4m3fn"}},
+  "5":  {"class_type": "WanVAELoader",           "inputs": {"model_name": "wan_2.1_vae.safetensors"}},
+  "6":  {"class_type": "WanI2VModelLoader",      "inputs": {"model_name_high_noise": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "model_name_low_noise": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "dtype": "fp8_e4m3fn_fast"}},
+  "7":  {"class_type": "WanLoraLoader",          "inputs": {"model": ["6", 0], "lora_name_high_noise": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "lora_name_low_noise": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors", "strength": 1.0}},
+  "8":  {"class_type": "VHS_GetImageCount",      "inputs": {"images": ["1", 0]}},
+  "9":  {"class_type": "WanVideoEncode",         "inputs": {"vae": ["5", 0], "image": ["1", 0]}},
+  "10": {"class_type": "WanVideoEmptyLatents",   "inputs": {"width": 832, "height": 480, "video_length": 32, "batch_size": 1}},
+  "11": {"class_type": "WanI2VConditioningLightx2v", "inputs": {"positive": ["3", 0], "negative_text": "blurry, artifacts", "clip": ["4", 0], "vae": ["5", 0], "image": ["1", 0], "image_latent": ["9", 0], "shift": 8.0}},
+  "12": {"class_type": "WanVideoSampler",        "inputs": {"model": ["7", 0], "positive": ["11", 0], "negative": ["11", 1], "latents": ["10", 0], "noise_seed": 42, "num_inference_steps": 4, "guidance_scale": 1.0, "shift": 8.0}},
+  "13": {"class_type": "WanVideoDecodeKeyframes", "inputs": {"vae": ["5", 0], "samples": ["12", 0], "enable_vae_tiling": false}},
+  "20": {"class_type": "VHS_VideoCombine",       "inputs": {"images": ["13", 0], "frame_rate": 16, "loop_count": 0, "filename_prefix": "v2v_output", "format": "video/h264-mp4", "pix_fmt": "yuv420p", "crf": 19, "save_metadata": true, "trim_to_audio": false, "audio": null}}
+}

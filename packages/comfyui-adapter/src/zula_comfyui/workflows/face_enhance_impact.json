@@ -1,0 +1,31 @@
+{
+  "_meta": {
+    "id": "face_enhance_impact",
+    "task": "face_enhance",
+    "tasks": ["face_enhance", "quality_pass"],
+    "engine": "image",
+    "title": "Face enhancement and detail pass (ComfyUI Impact Pack FaceDetailer)",
+    "output": "image",
+    "quality": "high",
+    "models": [
+      ["checkpoints", "dreamshaperXL_v21TurboDPMSDE.safetensors"],
+      ["bbox", "face_yolov8m.pt"],
+      ["segm", "selfie_segmentation_landscape.tflite"]
+    ]
+  },
+  "_params": {
+    "image":    {"node": "1", "input": "image",            "type": "image"},
+    "prompt":   {"node": "3", "input": "text",             "type": "string"},
+    "negative": {"node": "4", "input": "text",             "type": "string"},
+    "denoise":  {"node": "5", "input": "denoise",          "type": "float",  "min": 0.1, "max": 0.9, "step": 0.05},
+    "seed":     {"node": "5", "input": "seed",             "type": "seed"},
+    "prefix":   {"node": "9", "input": "filename_prefix",  "type": "string"}
+  },
+  "0":  {"class_type": "CheckpointLoaderSimple",  "inputs": {"ckpt_name": "dreamshaperXL_v21TurboDPMSDE.safetensors"}},
+  "1":  {"class_type": "LoadImage",               "inputs": {"image": "input.png", "upload": "image"}},
+  "2":  {"class_type": "UltralyticsDetectorProvider", "inputs": {"model_name": "face_yolov8m.pt"}},
+  "3":  {"class_type": "CLIPTextEncode",          "inputs": {"text": "detailed face, sharp features, photorealistic skin", "clip": ["0", 1]}},
+  "4":  {"class_type": "CLIPTextEncode",          "inputs": {"text": "blurry, low quality, artifacts", "clip": ["0", 1]}},
+  "5":  {"class_type": "FaceDetailer",            "inputs": {"image": ["1", 0], "model": ["0", 0], "clip": ["0", 1], "vae": ["0", 2], "positive": ["3", 0], "negative": ["4", 0], "bbox_detector": ["2", 0], "seed": 42, "steps": 20, "cfg": 7.0, "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 0.5, "feather": 5, "noise_mask": true, "force_inpaint": true, "bbox_threshold": 0.5, "bbox_dilation": 10, "bbox_crop_factor": 3.0, "sam_detection_hint": "center-1", "sam_dilation": 0, "sam_threshold": 0.93, "sam_bbox_expansion": 0, "sam_mask_hint_threshold": 0.7, "sam_mask_hint_use_negative": "False", "drop_size": 10}},
+  "9":  {"class_type": "SaveImage",               "inputs": {"images": ["5", 0], "filename_prefix": "face_enhanced"}}
+}

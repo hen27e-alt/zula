@@ -159,3 +159,62 @@ export interface JobAttempt {
   created_at: string;
   updated_at: string;
 }
+
+// ---- Shot (Director's Shot Plan) ------------------------------------
+
+export type ShotType =
+  | 'extreme_wide' | 'wide' | 'medium_wide' | 'medium' | 'medium_close_up'
+  | 'close_up' | 'extreme_close_up' | 'over_the_shoulder' | 'insert' | 'aerial' | 'pov';
+
+export type CameraMovement =
+  | 'static' | 'pan' | 'tilt' | 'dolly' | 'track' | 'crane' | 'handheld' | 'drone' | 'zoom';
+
+export interface Shot {
+  id: string;
+  project_id: string;
+  scene_id?: string;
+  episode_id?: string;
+  shot_number: number;
+  slug: string;
+  shot_type: ShotType;
+  camera_movement: CameraMovement;
+  lens_mm?: number;
+  duration_seconds?: number;
+  action: string;
+  dialogue?: string;
+  sound_notes?: string;
+  vfx_notes?: string;
+  generation_job_id?: string;
+  frame_url?: string;
+  status: 'draft' | 'approved' | 'generated' | 'locked';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateShotRequest {
+  project_id: string;
+  scene_id?: string;
+  episode_id?: string;
+  shot_number: number;
+  slug?: string;
+  shot_type: ShotType;
+  camera_movement?: CameraMovement;
+  lens_mm?: number;
+  duration_seconds?: number;
+  action: string;
+  dialogue?: string;
+  sound_notes?: string;
+  vfx_notes?: string;
+}
+
+// ---- Timeline (OTIO-compatible export) ------------------------------
+
+export interface TimelineClip {
+  id: string;
+  shot_id: string;
+  track: 'video' | 'audio' | 'fx';
+  start_frame: number;
+  end_frame: number;
+  fps: number;
+  asset_url?: string;
+}

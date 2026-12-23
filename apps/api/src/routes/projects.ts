@@ -186,3 +186,4 @@ export const projectsRouter: FastifyPluginAsync = async (app) => {
     return e ? e : reply.code(404).send({ error: 'not found' });
   });
 };
+// shots will be appended below — see shotsRouter import in app.ts
