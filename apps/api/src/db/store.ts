@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
+import { runMigrations } from './migrations.js';
 import type {
   Job, CreateJobRequest,
   Campaign, CreateCampaignRequest, CampaignStatus,
@@ -80,6 +81,7 @@ function db(): DatabaseSync {
         created_at TEXT NOT NULL
       );
     `);
+    runMigrations(_db);
   }
   return _db;
 }
