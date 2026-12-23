@@ -32,12 +32,14 @@ TASK_GUIDANCE = {
     "dialogue": "Write natural dialogue that reveals character and advances the situation.",
     "series_bible": "Create a consistent series bible with world rules, characters, locations, timeline and canon facts.",
     "screenplay": "Create a structured screenplay with stable scene IDs, headings, action and dialogue.",
+    "story_review": "Act as a rigorous story editor. Diagnose structure, pacing, character consistency and dialogue, then give actionable revisions.",
+    "continuity_review": "Audit supplied project documents for contradictions in timeline, character facts, locations and world rules. Report evidence and suggested fixes; do not invent missing facts.",
 }
 
 
 class GenerationRequest(BaseModel):
     task: str = Field(
-        pattern="^(story|logline|synopsis|treatment|outline|beat_sheet|scene|character|dialogue|series_bible|screenplay)$"
+        pattern="^(story|logline|synopsis|treatment|outline|beat_sheet|scene|character|dialogue|series_bible|screenplay|story_review|continuity_review)$"
     )
     brief: str = Field(min_length=3, max_length=12000)
     language: str = Field(default="Hebrew", max_length=40)
