@@ -131,10 +131,17 @@ export function createProductionJob(
     const project = database.prepare(
       `SELECT p.id, p.workspace_id FROM projects p
        JOIN workspace_memberships m ON m.workspace_id = p.workspace_id
-       WHERE p.id = ? AND m.user_id = ? AND m.status = 'active'
+       JOIN workspaces w ON w.id = p.workspace_id
+       WHERE p.id = ? AND m.user_id = ? AND m.status = 'active' AND w.status = 'active'
          AND m.role IN ('owner', 'admin', 'producer', 'creator')`
     ).get(request.project_id, requestedBy);
     if (!project) throw new Error('PROJECT_FORBIDDEN');
+    if (request.production_id) {
+      const production = database.prepare(
+        'SELECT id FROM productions WHERE id = ? AND project_id = ?'
+      ).get(request.production_id, request.project_id);
+      if (!production) throw new Error('PRODUCTION_NOT_FOUND');
+    }
 
     const existing = database.prepare(
       'SELECT * FROM production_jobs WHERE workspace_id = ? AND idempotency_key = ?'
