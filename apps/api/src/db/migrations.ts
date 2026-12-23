@@ -257,7 +257,7 @@ const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_job_outbox_pending ON job_outbox(status, next_attempt_at, created_at);
       CREATE INDEX idx_job_progress_sequence ON job_progress_events(job_id, sequence);
     `,
-  },,
+  },
 
   {
     version: 3,
