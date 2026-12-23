@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { apiFetch } from '../lib/api.js';
 
 interface Stats { jobs: number; engines: number; apiStatus: string }
 
@@ -11,7 +12,7 @@ export function Dashboard() {
       .then((d: { status: string }) => setStats(s => ({ ...s, apiStatus: d.status === 'ok' ? 'פעיל' : 'שגיאה' })))
       .catch(() => setStats(s => ({ ...s, apiStatus: 'לא זמין' })));
 
-    fetch('/api/v1/jobs')
+    apiFetch('/api/v1/jobs')
       .then(r => r.json())
       .then((d: { total: number }) => setStats(s => ({ ...s, jobs: d.total })))
       .catch(() => null);
