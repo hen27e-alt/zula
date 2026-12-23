@@ -122,6 +122,26 @@ describe('service authentication', () => {
     expect(res.send).toHaveBeenCalledWith({ error: 'CSRF validation failed' });
   });
 
+  it('requires the worker secret for production lease endpoints', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('ZULA_API_SECRET', 'api-secret');
+    vi.stubEnv('ZULA_WORKER_SECRET', 'worker-secret');
+
+    const denied = reply();
+    await authMiddleware(
+      request({ authorization: 'Bearer api-secret' }, '/api/v1/production-jobs/job-1/claim', 'POST'),
+      denied,
+    );
+    expect(denied.code).toHaveBeenCalledWith(401);
+
+    const accepted = reply();
+    await authMiddleware(
+      request({ authorization: 'Bearer worker-secret' }, '/api/v1/production-jobs/job-1/claim', 'POST'),
+      accepted,
+    );
+    expect(accepted.code).not.toHaveBeenCalled();
+  });
+
   it('keeps health public', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('ZULA_API_SECRET', 'service-secret');
