@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 
-type CreativeTask = 'story' | 'scene' | 'character' | 'dialogue';
+type CreativeTask = 'story' | 'logline' | 'synopsis' | 'treatment' | 'outline' | 'beat_sheet' | 'series_bible' | 'screenplay' | 'scene' | 'character' | 'dialogue';
 
 interface ZulaJob {
   id: string;
@@ -11,7 +11,14 @@ interface ZulaJob {
 }
 
 const TASKS: Array<{ value: CreativeTask; label: string }> = [
-  { value: 'story', label: 'כתיבת סיפור' },
+  { value: 'story', label: 'פיתוח סיפור' },
+  { value: 'logline', label: 'Logline — משפט עלילה' },
+  { value: 'synopsis', label: 'תקציר עלילה' },
+  { value: 'treatment', label: 'Treatment — מסמך פיתוח' },
+  { value: 'outline', label: 'מבנה מערכות ועלילה' },
+  { value: 'beat_sheet', label: 'Beat Sheet — פעימות סיפור' },
+  { value: 'series_bible', label: 'Series Bible — תנ״ך סדרה' },
+  { value: 'screenplay', label: 'תסריט מובנה' },
   { value: 'scene', label: 'כתיבת סצנה' },
   { value: 'character', label: 'בניית דמות' },
   { value: 'dialogue', label: 'כתיבת דיאלוג' },
@@ -81,7 +88,7 @@ export function StoryStudio() {
       <header style={{ marginBottom: '1.5rem' }}>
         <div style={{ color: '#38bdf8', fontSize: '0.8rem', letterSpacing: '0.12em', fontWeight: 700 }}>ZOULA CREATIVE ENGINE</div>
         <h1 style={{ margin: '0.4rem 0', fontSize: '1.8rem', color: '#f8fafc' }}>חדר הכותבים</h1>
-        <p style={{ margin: 0, color: '#94a3b8' }}>פיתוח סיפורים, דמויות, סצנות ודיאלוגים בעברית ובאנגלית.</p>
+        <p style={{ margin: 0, color: '#94a3b8' }}>פיתוח רעיונות, עלילות, דמויות, מסמכי סדרה, תסריטים וסצנות בעברית ובאנגלית.</p>
       </header>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.1fr) minmax(280px, 0.9fr)', gap: '1rem' }}>
