@@ -14,9 +14,10 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function request(headers: Record<string, string> = {}, url = '/api/v1/engines') {
+function request(headers: Record<string, string> = {}, url = '/api/v1/engines', method = 'GET') {
   return {
     url,
+    method,
     headers,
   } as unknown as FastifyRequest;
 }
@@ -90,7 +91,7 @@ describe('service authentication', () => {
     const req = request({
       cookie: 'zoula_session=session-token; zoula_csrf=csrf-token',
       'x-csrf-token': 'csrf-token',
-    });
+    }, '/api/v1/studio/campaigns', 'POST');
     const res = reply();
     await authMiddleware(req, res);
 
@@ -115,7 +116,7 @@ describe('service authentication', () => {
     await authMiddleware(request({
       cookie: 'zoula_session=session-token; zoula_csrf=csrf-token',
       'x-csrf-token': 'wrong-token',
-    }), res);
+    }, '/api/v1/studio/campaigns', 'POST'), res);
 
     expect(res.code).toHaveBeenCalledWith(403);
     expect(res.send).toHaveBeenCalledWith({ error: 'CSRF validation failed' });
