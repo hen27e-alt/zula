@@ -6,9 +6,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function request(headers: Record<string, string> = {}) {
+function request(headers: Record<string, string> = {}, url = '/api/v1/engines') {
   return {
-    url: '/api/v1/engines',
+    url,
     headers,
   } as unknown as FastifyRequest;
 }
@@ -43,6 +43,26 @@ describe('service authentication', () => {
 
     expect(res.code).not.toHaveBeenCalled();
     expect(res.send).not.toHaveBeenCalled();
+  });
+
+  it('requires a dedicated worker secret for job status callbacks', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('ZULA_API_SECRET', 'api-secret');
+    vi.stubEnv('ZULA_WORKER_SECRET', 'worker-secret');
+
+    const denied = reply();
+    await authMiddleware(
+      request({ authorization: 'Bearer api-secret' }, '/api/v1/jobs/job-1/status'),
+      denied,
+    );
+    expect(denied.code).toHaveBeenCalledWith(401);
+
+    const accepted = reply();
+    await authMiddleware(
+      request({ authorization: 'Bearer worker-secret' }, '/api/v1/jobs/job-1/status'),
+      accepted,
+    );
+    expect(accepted.code).not.toHaveBeenCalled();
   });
 
   it('keeps health public', async () => {
