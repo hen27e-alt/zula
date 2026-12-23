@@ -506,3 +506,73 @@ export function recoverExpiredProductionLeases(
     throw error;
   }
 }
+
+
+export function claimProductionJobById(
+  database: SqliteDatabase,
+  jobId: string,
+  workerId: string,
+  leaseDurationMs: number,
+  maxAttempts = 3,
+): ClaimedProductionJob | null {
+  if (!workerId.trim() || leaseDurationMs < 5000 || leaseDurationMs > 10 * 60 * 1000) {
+    throw new Error('INVALID_LEASE_CONFIGURATION');
+  }
+  const now = new Date();
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const row = database.prepare(
+      `SELECT * FROM production_jobs
+       WHERE id = ? AND status = 'queued' AND attempt_count < ?`
+    ).get(jobId, maxAttempts);
+    if (!row) {
+      database.exec('COMMIT');
+      return null;
+    }
+    const job = rowToJob(row);
+    const attemptNumber = job.attempt_count + 1;
+    const epochRow = database.prepare(
+      'SELECT COALESCE(MAX(lease_epoch), 0) AS latest FROM job_attempts WHERE job_id = ?'
+    ).get(job.id);
+    const leaseEpoch = Number(epochRow?.['latest'] ?? 0) + 1;
+    const attemptId = randomUUID();
+    const leaseToken = randomBytes(32).toString('hex');
+    const heartbeatAt = now.toISOString();
+    const leaseExpiresAt = new Date(now.getTime() + leaseDurationMs).toISOString();
+
+    database.prepare(
+      `INSERT INTO job_attempts
+       (id,job_id,attempt_number,status,worker_id,lease_token,lease_epoch,
+        lease_expires_at,heartbeat_at,created_at)
+       VALUES (?,?,?,'claimed',?,?,?,?,?,?)`
+    ).run(attemptId, job.id, attemptNumber, workerId, leaseToken, leaseEpoch,
+      leaseExpiresAt, heartbeatAt, heartbeatAt);
+    database.prepare(
+      `UPDATE production_jobs SET status = 'claimed', active_attempt_id = ?,
+       attempt_count = ?, updated_at = ? WHERE id = ? AND status = 'queued'`
+    ).run(attemptId, attemptNumber, heartbeatAt, job.id);
+    recordProgress(database, job.id, attemptId, 'claimed', `Claimed by ${workerId}`, 5);
+    database.exec('COMMIT');
+
+    const attempt: JobAttempt = {
+      id: attemptId,
+      job_id: job.id,
+      attempt_number: attemptNumber,
+      status: 'claimed',
+      worker_id: workerId,
+      lease_token: leaseToken,
+      lease_epoch: leaseEpoch,
+      lease_expires_at: leaseExpiresAt,
+      heartbeat_at: heartbeatAt,
+      created_at: heartbeatAt,
+    };
+    return {
+      job: { ...job, status: 'claimed', active_attempt_id: attemptId, attempt_count: attemptNumber, updated_at: heartbeatAt },
+      attempt,
+      lease_token: leaseToken,
+    };
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+}
