@@ -139,6 +139,31 @@ class ScreenplayDocument(BaseModel):
     scenes: list[SceneDocument] = Field(min_length=1)
 
 
+class StoryReviewDocument(BaseModel):
+    overall_assessment: str
+    strengths: list[str] = Field(default_factory=list)
+    weaknesses: list[str] = Field(default_factory=list)
+    pacing_notes: list[str] = Field(default_factory=list)
+    character_consistency_notes: list[str] = Field(default_factory=list)
+    dialogue_notes: list[str] = Field(default_factory=list)
+    actionable_recommendations: list[str] = Field(min_length=1)
+
+
+class ContinuityIssue(BaseModel):
+    severity: Literal['critical', 'high', 'medium', 'low']
+    category: str
+    detail: str
+    affected_elements: list[str] = Field(default_factory=list)
+    suggested_fix: str
+
+
+class ContinuityReport(BaseModel):
+    overall_assessment: str
+    issues: list[ContinuityIssue] = Field(default_factory=list)
+    unresolved_questions: list[str] = Field(default_factory=list)
+    sources_reviewed: list[str] = Field(default_factory=list)
+
+
 OUTPUT_MODELS: dict[str, type[BaseModel]] = {
     'story': StoryDocument,
     'logline': LoglineDocument,
@@ -151,4 +176,6 @@ OUTPUT_MODELS: dict[str, type[BaseModel]] = {
     'dialogue': DialogueDocument,
     'series_bible': SeriesBibleDocument,
     'screenplay': ScreenplayDocument,
+    'story_review': StoryReviewDocument,
+    'continuity_review': ContinuityReport,
 }
