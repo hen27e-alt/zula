@@ -30,8 +30,7 @@ export async function enqueueJob(job: ZulaJob, priority: 'low' | 'normal' | 'hig
   }, {
     jobId: job.id,
     priority: priority === 'high' ? 1 : priority === 'low' ? 5 : PRIORITY[job.engine],
-    attempts: 3,
-    backoff: { type: 'exponential', delay: 2000 },
+    attempts: 1,
     removeOnComplete: 1000,
     removeOnFail: 5000,
   });
@@ -60,7 +59,8 @@ export async function enqueueProductionDispatch(payload: {
 }): Promise<void> {
   await jobQueue.add('production-dispatch', payload, {
     jobId: `production-${payload.jobId}`,
-    attempts: 1,
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 2000 },
     removeOnComplete: 1000,
     removeOnFail: 5000,
   });
