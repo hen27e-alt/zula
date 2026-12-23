@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Job } from '@zula/contracts';
+import { apiFetch } from '../lib/api.js';
 
 const statusLabel: Record<string, string> = {
   pending: 'ממתין',
@@ -22,7 +23,7 @@ export function Jobs() {
   const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
-    fetch('/api/v1/jobs')
+    apiFetch('/api/v1/jobs')
       .then(r => r.json())
       .then((d: { jobs: Job[] }) => { setJobs(d.jobs); setLoading(false); })
       .catch(() => setLoading(false));
