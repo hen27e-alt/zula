@@ -32,6 +32,11 @@ describe('creative domain migrations', () => {
     expect(names.has('creative_document_versions')).toBe(true);
     expect(names.has('artifacts')).toBe(true);
     expect(names.has('approvals')).toBe(true);
+    expect(names.has('production_jobs')).toBe(true);
+    expect(names.has('job_attempts')).toBe(true);
+    expect(names.has('generations')).toBe(true);
+    expect(names.has('job_outbox')).toBe(true);
+    expect(names.has('job_progress_events')).toBe(true);
   });
 
   it('is safe to run more than once', () => {
@@ -40,7 +45,7 @@ describe('creative domain migrations', () => {
     runMigrations(database);
 
     const rows = database.prepare('SELECT version FROM schema_migrations').all();
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2);
   });
 
   it('enforces workspace membership uniqueness and foreign keys', () => {
