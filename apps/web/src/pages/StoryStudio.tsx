@@ -20,6 +20,8 @@ interface CreativeProject {
 
 type ProjectKind = 'film' | 'series' | 'short_film' | 'commercial' | 'brand_video' | 'music_video' | 'youtube' | 'documentary' | 'social_campaign' | 'motion_graphics' | 'other';
 
+interface JobAttemptInfo { error_code?: string; safe_error_message?: string }
+
 interface AuthContext {
   workspace_memberships: Array<{ workspace_id: string; workspace_name: string; role: string }>;
 }
@@ -226,7 +228,14 @@ export function StoryStudio() {
           }
           return;
         }
-        if (job.status === 'failed') throw new Error(job.result?.content ?? 'היצירה נכשלה');
+        if (job.status === 'failed') {
+          const attemptsResponse = await apiFetch(`/api/v1/production-jobs/${encodeURIComponent(created.id)}/attempts`);
+          const attemptsBody = attemptsResponse.ok
+            ? await attemptsResponse.json() as { attempts: JobAttemptInfo[] }
+            : { attempts: [] };
+          const latestAttempt = attemptsBody.attempts?.[attemptsBody.attempts.length - 1];
+          throw new Error(latestAttempt?.safe_error_message ?? latestAttempt?.error_code ?? 'היצירה נכשלה');
+        }
         if (job.status === 'cancelled') throw new Error('המשימה בוטלה');
         setStatus(['claimed', 'processing', 'validating'].includes(job.status) ? 'ZOULA כותבת עכשיו...' : 'ממתין לתור...');
       }
