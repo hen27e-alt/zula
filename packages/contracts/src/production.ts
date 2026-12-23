@@ -141,3 +141,22 @@ export interface ProjectReference {
   created_by: Id;
   created_at: ISODateTime;
 }
+
+
+export interface CreateCreativeProjectRequest {
+  workspace_id: Id;
+  title: string;
+  description?: string;
+  kind: ProductionKind;
+  primary_language?: string;
+  languages?: string[];
+}
+
+export interface CreateCreativeDocumentRequest {
+  kind: CreativeDocumentKind;
+  title: string;
+  language?: string;
+  content: Record<string, unknown>;
+  content_text?: string;
+  source?: 'human' | 'ai' | 'import';
+}
