@@ -241,7 +241,6 @@ export function claimNextProductionJob(
       attempt_number: attemptNumber,
       status: 'claimed',
       worker_id: workerId,
-      lease_token: leaseToken,
       lease_epoch: leaseEpoch,
       lease_expires_at: leaseExpiresAt,
       heartbeat_at: heartbeatAt,
@@ -356,7 +355,7 @@ export function completeProductionAttempt(
     database.prepare(
       `UPDATE job_attempts SET status = 'succeeded', finished_at = ?
        WHERE id = ? AND lease_token_hash = ? AND lease_epoch = ?`
-    ).run(now, attemptId, leaseToken, leaseEpoch);
+    ).run(now, attemptId, createHash('sha256').update(leaseToken).digest('hex'), leaseEpoch);
     database.prepare(
       `UPDATE production_jobs SET status = 'completed', output_artifact_ids_json = ?,
        result_json = ?, updated_at = ?, completed_at = ? WHERE id = ? AND active_attempt_id = ?`
@@ -399,7 +398,7 @@ export function failProductionAttempt(
     database.prepare(
       `UPDATE job_attempts SET status = 'failed', finished_at = ?, failure_class = ?,
        error_code = ?, safe_error_message = ?
-       WHERE id = ? AND lease_token = ? AND lease_epoch = ?`
+       WHERE id = ? AND lease_token_hash = ? AND lease_epoch = ?`
     ).run(now, failure.failure_class, failure.error_code, failure.safe_error_message,
       attemptId, createHash('sha256').update(leaseToken).digest('hex'), leaseEpoch);
     database.prepare(
@@ -553,10 +552,10 @@ export function claimProductionJobById(
 
     database.prepare(
       `INSERT INTO job_attempts
-       (id,job_id,attempt_number,status,worker_id,lease_token,lease_epoch,
+       (id,job_id,attempt_number,status,worker_id,lease_token_hash,lease_epoch,
         lease_expires_at,heartbeat_at,created_at)
        VALUES (?,?,?,'claimed',?,?,?,?,?,?)`
-    ).run(attemptId, job.id, attemptNumber, workerId, leaseToken, leaseEpoch,
+    ).run(attemptId, job.id, attemptNumber, workerId, createHash('sha256').update(leaseToken).digest('hex'), leaseEpoch,
       leaseExpiresAt, heartbeatAt, heartbeatAt);
     database.prepare(
       `UPDATE production_jobs SET status = 'claimed', active_attempt_id = ?,
@@ -571,7 +570,6 @@ export function claimProductionJobById(
       attempt_number: attemptNumber,
       status: 'claimed',
       worker_id: workerId,
-      lease_token: leaseToken,
       lease_epoch: leaseEpoch,
       lease_expires_at: leaseExpiresAt,
       heartbeat_at: heartbeatAt,
