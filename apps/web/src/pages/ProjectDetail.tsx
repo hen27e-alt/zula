@@ -20,8 +20,14 @@ interface Script {
 interface Episode {
   id: string; episode_number: number; season_number?: number; title?: string; status: string;
 }
+interface Shot {
+  id: string; project_id: string; scene_id?: string; shot_number: number; slug: string;
+  shot_type: string; camera_movement: string; lens_mm?: number; duration_seconds?: number;
+  action: string; dialogue?: string; sound_notes?: string; vfx_notes?: string;
+  generation_job_id?: string; frame_url?: string; status: string;
+}
 
-type Tab = 'overview' | 'characters' | 'scenes' | 'scripts' | 'generate';
+type Tab = 'overview' | 'characters' | 'scenes' | 'scripts' | 'storyboard' | 'generate';
 
 const inp: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', background: '#111827', color: '#f8fafc',
@@ -41,6 +47,7 @@ export function ProjectDetail() {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [scripts, setScripts] = useState<Script[]>([]);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
+  const [shots, setShots] = useState<Shot[]>([]);
   const [tab, setTab] = useState<Tab>('overview');
   const [loading, setLoading] = useState(true);
 
@@ -63,12 +70,13 @@ export function ProjectDetail() {
     if (!id) return;
     setLoading(true);
     try {
-      const [proj, chars, sc, scr, eps] = await Promise.all([
+      const [proj, chars, sc, scr, eps, sh] = await Promise.all([
         fetch(`/api/v1/projects/${id}`).then((r) => r.ok ? r.json() as Promise<Project> : null),
         fetch(`/api/v1/projects/${id}/characters`).then((r) => r.ok ? r.json() as Promise<Character[]> : []),
         fetch(`/api/v1/projects/${id}/scenes`).then((r) => r.ok ? r.json() as Promise<Scene[]> : []),
         fetch(`/api/v1/projects/${id}/scripts`).then((r) => r.ok ? r.json() as Promise<Script[]> : []),
         fetch(`/api/v1/projects/${id}/episodes`).then((r) => r.ok ? r.json() as Promise<Episode[]> : []),
+        fetch(`/api/v1/projects/${id}/shots`).then((r) => r.ok ? r.json() as Promise<Shot[]> : []),
       ]);
       if (!proj) { navigate('/projects'); return; }
       setProject(proj);
@@ -76,6 +84,7 @@ export function ProjectDetail() {
       setScenes(sc as Scene[]);
       setScripts(scr as Script[]);
       setEpisodes(eps as Episode[]);
+      setShots(sh as Shot[]);
     } finally { setLoading(false); }
   }, [id, navigate]);
 
@@ -144,6 +153,7 @@ export function ProjectDetail() {
     { key: 'overview', label: 'סקירה' },
     { key: 'characters', label: `דמויות (${characters.length})` },
     { key: 'scenes', label: `סצנות (${scenes.length})` },
+    { key: 'storyboard', label: `פריימים (${shots.length})` },
     { key: 'scripts', label: `תסריטים (${scripts.length})` },
     { key: 'generate', label: '✦ צור תסריט' },
   ];
@@ -279,6 +289,74 @@ export function ProjectDetail() {
               <pre style={{ whiteSpace: 'pre-wrap', margin: 0, color: '#e2e8f0', lineHeight: 1.8, fontSize: '0.9rem', fontFamily: 'inherit', maxHeight: 300, overflow: 'auto' }}>{s.content}</pre>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Storyboard Tab */}
+      {tab === 'storyboard' && (
+        <div>
+          {shots.length === 0 ? (
+            <div style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 14, padding: '2rem', textAlign: 'center' }}>
+              <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🎬</div>
+              <p style={{ color: '#94a3b8', marginBottom: 12 }}>אין פריימים עדיין. הוסף shots כדי לתכנן את הסטוריבורד.</p>
+              <a
+                href={`/api/v1/projects/${id}/shots/export/otio`}
+                download={`${project.title}_timeline.otio`}
+                style={{ ...btn(false), padding: '0.5rem 1rem', fontSize: '0.85rem', textDecoration: 'none', display: 'inline-block' }}
+              >↓ ייצוא Timeline (OTIO)</a>
+            </div>
+          ) : (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>{shots.length} shots · {shots.reduce((a, s) => a + (s.duration_seconds ?? 3), 0).toFixed(1)}s total</span>
+                <a
+                  href={`/api/v1/projects/${id}/shots/export/otio`}
+                  download={`${project.title}_timeline.otio`}
+                  style={{ ...btn(false), padding: '0.4rem 0.8rem', fontSize: '0.8rem', textDecoration: 'none' }}
+                >↓ OTIO Timeline</a>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+                {shots.map((s) => (
+                  <div key={s.id} style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 12, overflow: 'hidden' }}>
+                    {s.frame_url && (
+                      <div style={{ aspectRatio: '16/9', background: '#0f1724', overflow: 'hidden' }}>
+                        <img src={s.frame_url} alt={`Shot ${s.slug}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      </div>
+                    )}
+                    {!s.frame_url && (
+                      <div style={{ aspectRatio: '16/9', background: '#0f1724', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#334155', fontSize: '2rem' }}>
+                        {s.generation_job_id ? '⏳' : '📷'}
+                      </div>
+                    )}
+                    <div style={{ padding: '0.9rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <strong style={{ color: '#f1f5f9', fontSize: '0.9rem' }}>Shot {s.slug || s.shot_number}</strong>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <span style={{ background: '#1e293b', borderRadius: 5, padding: '1px 7px', fontSize: '0.72rem', color: '#64748b' }}>{s.shot_type.replace('_', ' ')}</span>
+                          <span style={{ background: '#1e293b', borderRadius: 5, padding: '1px 7px', fontSize: '0.72rem', color: '#64748b' }}>{s.camera_movement}</span>
+                        </div>
+                      </div>
+                      <p style={{ color: '#94a3b8', fontSize: '0.82rem', margin: 0, lineHeight: 1.5 }}>{s.action}</p>
+                      {s.dialogue && <p style={{ color: '#64748b', fontSize: '0.78rem', margin: '5px 0 0', fontStyle: 'italic' }}>"{s.dialogue}"</p>}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+                        {s.duration_seconds && <span style={{ color: '#475569', fontSize: '0.75rem' }}>{s.duration_seconds}s</span>}
+                        {s.lens_mm && <span style={{ color: '#475569', fontSize: '0.75rem' }}>{s.lens_mm}mm</span>}
+                        {!s.frame_url && !s.generation_job_id && (
+                          <button
+                            onClick={async () => {
+                              const res = await fetch(`/api/v1/shots/${s.id}/generate-frame`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+                              if (res.ok) { setShots((prev) => prev.map((sh) => sh.id === s.id ? { ...sh, generation_job_id: 'pending' } : sh)); }
+                            }}
+                            style={{ ...btn(), padding: '0.3rem 0.7rem', fontSize: '0.75rem' }}
+                          >✦ צור פריים</button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

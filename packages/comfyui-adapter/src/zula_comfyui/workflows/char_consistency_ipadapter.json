@@ -1,0 +1,38 @@
+{
+  "_meta": {
+    "id": "char_consistency_ipadapter",
+    "task": "character_consistency",
+    "tasks": ["character_consistency", "text_to_image"],
+    "engine": "image",
+    "title": "Character-consistent image generation (SDXL + IPAdapter+)",
+    "output": "image",
+    "quality": "standard",
+    "models": [
+      ["checkpoints", "dreamshaperXL_v21TurboDPMSDE.safetensors"],
+      ["ipadapter", "ip-adapter-plus_sdxl_vit-h.safetensors"],
+      ["clip_vision", "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"]
+    ]
+  },
+  "_params": {
+    "prompt":    {"node": "1", "input": "text",             "type": "string"},
+    "negative":  {"node": "2", "input": "text",             "type": "string"},
+    "ref_image": {"node": "5", "input": "image",            "type": "image", "optional": true,
+                  "detach": [["6","image"]]},
+    "ip_weight": {"node": "6", "input": "weight",           "type": "float", "min": 0.0, "max": 1.5, "step": 0.05},
+    "width":     {"node": "3", "input": "width",            "type": "int",   "min": 512, "max": 2048, "step": 64},
+    "height":    {"node": "3", "input": "height",           "type": "int",   "min": 512, "max": 2048, "step": 64},
+    "seed":      {"node": "7", "input": "seed",             "type": "seed"},
+    "steps":     {"node": "7", "input": "steps",            "type": "int",   "min": 4, "max": 40, "step": 1},
+    "cfg":       {"node": "7", "input": "cfg",              "type": "float", "min": 1.0, "max": 10.0, "step": 0.5},
+    "prefix":    {"node": "9", "input": "filename_prefix",  "type": "string"}
+  },
+  "1":  {"class_type": "CLIPTextEncode",         "inputs": {"text": "cinematic portrait, consistent character", "clip": ["0", 1]}},
+  "2":  {"class_type": "CLIPTextEncode",         "inputs": {"text": "lowres, bad anatomy, blurry", "clip": ["0", 1]}},
+  "3":  {"class_type": "EmptyLatentImage",       "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+  "4":  {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "dreamshaperXL_v21TurboDPMSDE.safetensors"}},
+  "5":  {"class_type": "LoadImage",              "inputs": {"image": "reference.png", "upload": "image"}},
+  "6":  {"class_type": "IPAdapterPlus",          "inputs": {"model": ["4", 0], "image": ["5", 0], "weight": 0.8, "weight_type": "linear", "noise": 0.0, "embeds_scaling": "V only"}},
+  "7":  {"class_type": "KSampler",               "inputs": {"model": ["6", 0], "positive": ["1", 0], "negative": ["2", 0], "latent_image": ["3", 0], "sampler_name": "dpmpp_2m", "scheduler": "karras", "seed": 42, "steps": 20, "cfg": 7.0, "denoise": 1.0}},
+  "8":  {"class_type": "VAEDecode",              "inputs": {"samples": ["7", 0], "vae": ["4", 2]}},
+  "9":  {"class_type": "SaveImage",              "inputs": {"images": ["8", 0], "filename_prefix": "char_consistency"}}
+}

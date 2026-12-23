@@ -14,6 +14,7 @@ import type {
   Script, CreateScriptRequest,
   Episode, CreateEpisodeRequest,
   JobAttempt, AttemptStatus,
+  Shot, CreateShotRequest, ShotType, CameraMovement,
 } from '@zula/contracts';
 
 const DB_PATH = process.env['ZULA_DB_PATH'] ?? './data/zula.db';
@@ -169,6 +170,29 @@ function db(): DatabaseSync {
       CREATE INDEX IF NOT EXISTS idx_scripts_project ON scripts(project_id);
       CREATE INDEX IF NOT EXISTS idx_episodes_project ON episodes(project_id);
       CREATE INDEX IF NOT EXISTS idx_attempts_job ON job_attempts(job_id);
+      CREATE TABLE IF NOT EXISTS shots (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        scene_id TEXT,
+        episode_id TEXT,
+        shot_number INTEGER NOT NULL,
+        slug TEXT NOT NULL DEFAULT '',
+        shot_type TEXT NOT NULL DEFAULT 'medium',
+        camera_movement TEXT NOT NULL DEFAULT 'static',
+        lens_mm INTEGER,
+        duration_seconds REAL,
+        action TEXT NOT NULL,
+        dialogue TEXT,
+        sound_notes TEXT,
+        vfx_notes TEXT,
+        generation_job_id TEXT,
+        frame_url TEXT,
+        status TEXT NOT NULL DEFAULT 'draft',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_shots_project ON shots(project_id);
+      CREATE INDEX IF NOT EXISTS idx_shots_scene ON shots(scene_id);
     `);
   }
   return _db;
@@ -752,4 +776,66 @@ export function expireStaleAttempts(): number {
      WHERE status IN ('claimed','processing') AND lease_expires_at < ?`
   ).run(now, now);
   return (result as { changes: number }).changes;
+}
+
+// ---- Shots ----------------------------------------------------------
+
+function rowToShot(r: Record<string, unknown>): Shot {
+  return {
+    id: r['id'] as string,
+    project_id: r['project_id'] as string,
+    scene_id: r['scene_id'] as string | undefined,
+    episode_id: r['episode_id'] as string | undefined,
+    shot_number: r['shot_number'] as number,
+    slug: r['slug'] as string,
+    shot_type: r['shot_type'] as ShotType,
+    camera_movement: r['camera_movement'] as CameraMovement,
+    lens_mm: r['lens_mm'] as number | undefined,
+    duration_seconds: r['duration_seconds'] as number | undefined,
+    action: r['action'] as string,
+    dialogue: r['dialogue'] as string | undefined,
+    sound_notes: r['sound_notes'] as string | undefined,
+    vfx_notes: r['vfx_notes'] as string | undefined,
+    generation_job_id: r['generation_job_id'] as string | undefined,
+    frame_url: r['frame_url'] as string | undefined,
+    status: r['status'] as Shot['status'],
+    created_at: r['created_at'] as string,
+    updated_at: r['updated_at'] as string,
+  };
+}
+
+export function createShot(req: CreateShotRequest): Shot {
+  const now = new Date().toISOString();
+  const id = uuidv4();
+  db().prepare(`INSERT INTO shots (id,project_id,scene_id,episode_id,shot_number,slug,shot_type,camera_movement,lens_mm,duration_seconds,action,dialogue,sound_notes,vfx_notes,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(id, req.project_id, req.scene_id ?? null, req.episode_id ?? null, req.shot_number, req.slug ?? `${req.shot_number}`, req.shot_type, req.camera_movement ?? 'static', req.lens_mm ?? null, req.duration_seconds ?? null, req.action, req.dialogue ?? null, req.sound_notes ?? null, req.vfx_notes ?? null, 'draft', now, now);
+  return getShot(id)!;
+}
+
+export function listShots(project_id: string): Shot[] {
+  const rows = db().prepare(`SELECT * FROM shots WHERE project_id=? ORDER BY shot_number ASC`).all(project_id);
+  return (rows as Record<string, unknown>[]).map(rowToShot);
+}
+
+export function getShot(id: string): Shot | null {
+  const row = db().prepare(`SELECT * FROM shots WHERE id=?`).get(id);
+  return row ? rowToShot(row as Record<string, unknown>) : null;
+}
+
+export function updateShot(id: string, fields: Partial<Pick<Shot, 'shot_type' | 'camera_movement' | 'action' | 'dialogue' | 'status' | 'frame_url' | 'generation_job_id' | 'sound_notes' | 'vfx_notes' | 'lens_mm' | 'duration_seconds' | 'slug'>>): Shot | null {
+  const now = new Date().toISOString();
+  const sets: string[] = [];
+  const vals: (string | number | null)[] = [];
+  for (const [k, v] of Object.entries(fields)) {
+    if (v !== undefined) { sets.push(`${k}=?`); vals.push(v as string | number | null ?? null); }
+  }
+  if (!sets.length) return getShot(id);
+  sets.push('updated_at=?'); vals.push(now); vals.push(id);
+  db().prepare(`UPDATE shots SET ${sets.join(',')} WHERE id=?`).run(...vals as never[]);
+  return getShot(id);
+}
+
+export function deleteShot(id: string): boolean {
+  const result = db().prepare(`DELETE FROM shots WHERE id=?`).run(id);
+  return (result as { changes: number }).changes > 0;
 }
