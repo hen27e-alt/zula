@@ -9,6 +9,8 @@ import type {
   StudioMember, CreateMemberRequest,
   ProductionTask, CreateTaskRequest,
   StudioAsset,
+  CreativeProject, CreateCreativeProjectRequest,
+  CreativeDocument, CreativeDocumentVersion, CreateCreativeDocumentRequest,
 } from '@zula/contracts';
 
 const DB_PATH = process.env['ZULA_DB_PATH'] ?? './data/zula.db';
@@ -457,4 +459,199 @@ export function getSessionCsrfHash(sessionId: string): string | null {
 export function revokeAuthSession(sessionId: string): void {
   db().prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
     .run(new Date().toISOString(), sessionId);
+}
+
+
+// ---- Creative projects and versioned documents ----------------------
+
+function rowToCreativeProject(row: Record<string, unknown>): CreativeProject {
+  return {
+    id: row['id'] as string,
+    workspace_id: row['workspace_id'] as string,
+    title: row['title'] as string,
+    description: row['description'] as string | undefined,
+    kind: row['kind'] as CreativeProject['kind'],
+    status: row['status'] as CreativeProject['status'],
+    primary_language: row['primary_language'] as string,
+    languages: JSON.parse(row['languages_json'] as string) as string[],
+    created_by: row['created_by'] as string,
+    created_at: row['created_at'] as string,
+    updated_at: row['updated_at'] as string,
+  };
+}
+
+function canCreateInWorkspace(userId: string, workspaceId: string): boolean {
+  const row = db().prepare(
+    `SELECT 1 AS allowed FROM workspace_memberships m
+     JOIN workspaces w ON w.id = m.workspace_id
+     WHERE m.user_id = ? AND m.workspace_id = ?
+       AND m.status = 'active' AND w.status = 'active'
+       AND m.role IN ('owner', 'admin', 'producer', 'creator')`
+  ).get(userId, workspaceId);
+  return Boolean(row);
+}
+
+export function createCreativeProject(
+  request: CreateCreativeProjectRequest,
+  createdBy: string,
+): CreativeProject {
+  if (!canCreateInWorkspace(createdBy, request.workspace_id)) {
+    throw new Error('WORKSPACE_FORBIDDEN');
+  }
+  const now = new Date().toISOString();
+  const project: CreativeProject = {
+    id: uuidv4(),
+    workspace_id: request.workspace_id,
+    title: request.title.trim(),
+    ...(request.description ? { description: request.description.trim() } : {}),
+    kind: request.kind,
+    status: 'draft',
+    primary_language: request.primary_language ?? 'he',
+    languages: request.languages?.length ? request.languages : [request.primary_language ?? 'he'],
+    created_by: createdBy,
+    created_at: now,
+    updated_at: now,
+  };
+  db().prepare(
+    `INSERT INTO projects
+     (id,workspace_id,title,description,kind,status,primary_language,languages_json,created_by,created_at,updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+  ).run(project.id, project.workspace_id, project.title, project.description ?? null,
+    project.kind, project.status, project.primary_language, JSON.stringify(project.languages),
+    project.created_by, project.created_at, project.updated_at);
+  return project;
+}
+
+export function listCreativeProjectsForUser(userId: string): CreativeProject[] {
+  const rows = db().prepare(
+    `SELECT p.* FROM projects p
+     JOIN workspace_memberships m ON m.workspace_id = p.workspace_id
+     JOIN workspaces w ON w.id = p.workspace_id
+     WHERE m.user_id = ? AND m.status = 'active' AND w.status = 'active'
+     ORDER BY p.updated_at DESC`
+  ).all(userId) as Array<Record<string, unknown>>;
+  return rows.map(rowToCreativeProject);
+}
+
+export function getCreativeProjectForUser(projectId: string, userId: string): CreativeProject | null {
+  const row = db().prepare(
+    `SELECT p.* FROM projects p
+     JOIN workspace_memberships m ON m.workspace_id = p.workspace_id
+     JOIN workspaces w ON w.id = p.workspace_id
+     WHERE p.id = ? AND m.user_id = ? AND m.status = 'active' AND w.status = 'active'`
+  ).get(projectId, userId) as Record<string, unknown> | undefined;
+  return row ? rowToCreativeProject(row) : null;
+}
+
+function rowToCreativeDocument(row: Record<string, unknown>): CreativeDocument {
+  return {
+    id: row['id'] as string,
+    project_id: row['project_id'] as string,
+    kind: row['kind'] as CreativeDocument['kind'],
+    title: row['title'] as string,
+    language: row['language'] as string,
+    current_version_id: row['current_version_id'] as string | undefined,
+    created_by: row['created_by'] as string,
+    created_at: row['created_at'] as string,
+    updated_at: row['updated_at'] as string,
+  };
+}
+
+function rowToCreativeDocumentVersion(row: Record<string, unknown>): CreativeDocumentVersion {
+  return {
+    id: row['id'] as string,
+    document_id: row['document_id'] as string,
+    version: Number(row['version']),
+    content: JSON.parse(row['content_json'] as string) as Record<string, unknown>,
+    content_text: row['content_text'] as string | undefined,
+    source: row['source'] as CreativeDocumentVersion['source'],
+    generation_id: row['generation_id'] as string | undefined,
+    created_by: row['created_by'] as string,
+    created_at: row['created_at'] as string,
+  };
+}
+
+export function createCreativeDocument(
+  projectId: string,
+  userId: string,
+  request: CreateCreativeDocumentRequest,
+): { document: CreativeDocument; version: CreativeDocumentVersion } {
+  if (!getCreativeProjectForUser(projectId, userId)) throw new Error('PROJECT_NOT_FOUND');
+  const now = new Date().toISOString();
+  const documentId = uuidv4();
+  const versionId = uuidv4();
+  const document: CreativeDocument = {
+    id: documentId,
+    project_id: projectId,
+    kind: request.kind,
+    title: request.title.trim(),
+    language: request.language ?? 'he',
+    current_version_id: versionId,
+    created_by: userId,
+    created_at: now,
+    updated_at: now,
+  };
+  const version: CreativeDocumentVersion = {
+    id: versionId,
+    document_id: documentId,
+    version: 1,
+    content: request.content,
+    ...(request.content_text ? { content_text: request.content_text } : {}),
+    source: request.source ?? 'human',
+    created_by: userId,
+    created_at: now,
+  };
+
+  const database = db();
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    database.prepare(
+      `INSERT INTO creative_documents
+       (id,project_id,kind,title,language,current_version_id,created_by,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`
+    ).run(document.id, document.project_id, document.kind, document.title, document.language,
+      document.current_version_id, document.created_by, document.created_at, document.updated_at);
+    database.prepare(
+      `INSERT INTO creative_document_versions
+       (id,document_id,version,content_json,content_text,source,created_by,created_at)
+       VALUES (?,?,?,?,?,?,?,?)`
+    ).run(version.id, version.document_id, version.version, JSON.stringify(version.content),
+      version.content_text ?? null, version.source, version.created_by, version.created_at);
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+  return { document, version };
+}
+
+export function listCreativeDocumentsForUser(
+  projectId: string,
+  userId: string,
+): Array<{ document: CreativeDocument; current_version: CreativeDocumentVersion | null }> {
+  if (!getCreativeProjectForUser(projectId, userId)) throw new Error('PROJECT_NOT_FOUND');
+  const rows = db().prepare(
+    `SELECT d.*, v.id AS v_id, v.document_id AS v_document_id, v.version AS v_version,
+            v.content_json AS v_content_json, v.content_text AS v_content_text,
+            v.source AS v_source, v.generation_id AS v_generation_id,
+            v.created_by AS v_created_by, v.created_at AS v_created_at
+     FROM creative_documents d
+     LEFT JOIN creative_document_versions v ON v.id = d.current_version_id
+     WHERE d.project_id = ? ORDER BY d.updated_at DESC`
+  ).all(projectId) as Array<Record<string, unknown>>;
+
+  return rows.map((row) => ({
+    document: rowToCreativeDocument(row),
+    current_version: row['v_id'] ? rowToCreativeDocumentVersion({
+      id: row['v_id'],
+      document_id: row['v_document_id'],
+      version: row['v_version'],
+      content_json: row['v_content_json'],
+      content_text: row['v_content_text'],
+      source: row['v_source'],
+      generation_id: row['v_generation_id'],
+      created_by: row['v_created_by'],
+      created_at: row['v_created_at'],
+    }) : null,
+  }));
 }
