@@ -3,6 +3,7 @@ import {
   listPendingProductionOutbox,
   markProductionOutboxDispatched,
   markProductionOutboxFailed,
+  recoverExpiredProductionJobLeases,
 } from './db/store.js';
 
 let timer: NodeJS.Timeout | undefined;
@@ -12,6 +13,7 @@ export async function drainProductionOutbox(): Promise<void> {
   if (draining) return;
   draining = true;
   try {
+    recoverExpiredProductionJobLeases(3);
     const events = listPendingProductionOutbox(50);
     for (const event of events) {
       const id = event['id'] as string;
