@@ -42,8 +42,10 @@ export async function drainProductionOutbox(): Promise<void> {
 
 export function startProductionOutboxDispatcher(): void {
   if (timer) return;
-  void drainProductionOutbox();
-  timer = setInterval(() => void drainProductionOutbox(), 2000);
+  void drainProductionOutbox().catch((error) => console.error('[zoula-outbox] initial drain failed:', error));
+  timer = setInterval(() => {
+    void drainProductionOutbox().catch((error) => console.error('[zoula-outbox] drain failed:', error));
+  }, 2000);
 }
 
 export function stopProductionOutboxDispatcher(): void {
