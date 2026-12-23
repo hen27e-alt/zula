@@ -209,7 +209,7 @@ export function StoryStudio() {
                   title: structuredTitle,
                   language: language === 'Hebrew' ? 'he' : 'en',
                   content: job.result.structured,
-                  content_text: job.result.content ?? job.result.text ?? '',
+                  content_text: job.result.structured ? formatStructuredContent(job.result.structured) : job.result.content ?? job.result.text ?? '',
                   source: 'ai',
                 };
             const saveResponse = await apiFetch(documentUrl, {
