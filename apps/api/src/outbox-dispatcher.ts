@@ -25,7 +25,7 @@ export async function drainProductionOutbox(): Promise<void> {
           input: Record<string, unknown>;
           correlationId: string;
         };
-        await enqueueProductionDispatch(payload);
+        await enqueueProductionDispatch(payload, id);
         markProductionOutboxDispatched(id);
       } catch (error) {
         const attempts = Number(event['dispatch_attempts'] ?? 0) + 1;
