@@ -3,6 +3,20 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 import { runMigrations } from './migrations.js';
+import {
+  createProductionJob as createOrchestrationJob,
+  claimProductionJobById as claimOrchestrationJob,
+  startProductionAttempt as startOrchestrationAttempt,
+  heartbeatProductionAttempt as heartbeatOrchestrationAttempt,
+  completeProductionAttempt as completeOrchestrationAttempt,
+  failProductionAttempt as failOrchestrationAttempt,
+  getProductionJob as getOrchestrationJob,
+  getJobAttempts as getOrchestrationAttempts,
+  recoverExpiredProductionLeases as recoverOrchestrationLeases,
+  listPendingJobOutbox as listOrchestrationOutbox,
+  markJobOutboxDispatched as markOrchestrationOutboxDispatched,
+  markJobOutboxFailed as markOrchestrationOutboxFailed,
+} from './orchestration-repository.js';
 import type {
   Job, CreateJobRequest,
   Campaign, CreateCampaignRequest, CampaignStatus,
@@ -11,6 +25,7 @@ import type {
   StudioAsset,
   CreativeProject, CreateCreativeProjectRequest,
   CreativeDocument, CreativeDocumentVersion, CreateCreativeDocumentRequest, CreateCreativeDocumentVersionRequest,
+  SubmitJobRequest, FailureClass,
 } from '@zula/contracts';
 
 const DB_PATH = process.env['ZULA_DB_PATH'] ?? './data/zula.db';
@@ -719,4 +734,71 @@ export function listCreativeDocumentVersions(
     'SELECT * FROM creative_document_versions WHERE document_id = ? ORDER BY version DESC'
   ).all(documentId) as Array<Record<string, unknown>>;
   return rows.map(rowToCreativeDocumentVersion);
+}
+
+
+export function submitProductionJob(request: SubmitJobRequest, requestedBy: string) {
+  return createOrchestrationJob(db(), request, requestedBy);
+}
+
+export function claimProductionJob(jobId: string, workerId: string, leaseDurationMs: number) {
+  return claimOrchestrationJob(db(), jobId, workerId, leaseDurationMs);
+}
+
+export function startProductionJobAttempt(jobId: string, attemptId: string, token: string, epoch: number) {
+  return startOrchestrationAttempt(db(), jobId, attemptId, token, epoch);
+}
+
+export function heartbeatProductionJobAttempt(
+  jobId: string, attemptId: string, token: string, epoch: number, leaseDurationMs: number,
+) {
+  return heartbeatOrchestrationAttempt(db(), jobId, attemptId, token, epoch, leaseDurationMs);
+}
+
+export function completeProductionJobAttempt(
+  jobId: string, attemptId: string, token: string, epoch: number,
+  artifactIds: string[], result?: Record<string, unknown>,
+) {
+  return completeOrchestrationAttempt(db(), jobId, attemptId, token, epoch, artifactIds, result);
+}
+
+export function failProductionJobAttempt(
+  jobId: string, attemptId: string, token: string, epoch: number,
+  failure: { failure_class: FailureClass; error_code: string; safe_error_message: string; retryable: boolean },
+) {
+  return failOrchestrationAttempt(db(), jobId, attemptId, token, epoch, failure);
+}
+
+export function getProductionJobById(jobId: string) {
+  return getOrchestrationJob(db(), jobId);
+}
+
+export function getProductionJobForUser(jobId: string, userId: string) {
+  const row = db().prepare(
+    `SELECT j.* FROM production_jobs j
+     JOIN workspace_memberships m ON m.workspace_id = j.workspace_id
+     WHERE j.id = ? AND m.user_id = ? AND m.status = 'active'`
+  ).get(jobId, userId) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return getOrchestrationJob(db(), jobId);
+}
+
+export function getProductionJobAttempts(jobId: string) {
+  return getOrchestrationAttempts(db(), jobId);
+}
+
+export function recoverExpiredProductionJobLeases(maxAttempts = 3) {
+  return recoverOrchestrationLeases(db(), maxAttempts);
+}
+
+export function listPendingProductionOutbox(limit = 50) {
+  return listOrchestrationOutbox(db(), limit);
+}
+
+export function markProductionOutboxDispatched(id: string) {
+  return markOrchestrationOutboxDispatched(db(), id);
+}
+
+export function markProductionOutboxFailed(id: string, error: string, retryAt: string) {
+  return markOrchestrationOutboxFailed(db(), id, error, retryAt);
 }
