@@ -32,7 +32,7 @@ async function notifyApi(jobId: string, status: string, result?: unknown) {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        ...(process.env['ZULA_API_SECRET'] ? { Authorization: `Bearer ${process.env['ZULA_API_SECRET']}` } : {}),
+        ...(process.env['ZULA_WORKER_SECRET'] ? { Authorization: `Bearer ${process.env['ZULA_WORKER_SECRET']}` } : {}),
       },
       body: JSON.stringify({ status, ...(result !== undefined ? { result } : {}) }),
       signal: AbortSignal.timeout(3000),
