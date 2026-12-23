@@ -43,7 +43,7 @@ const sessionHeaders = {
 };
 
 beforeAll(async () => {
-  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('NODE_ENV', 'test');
   app = await buildApp();
   await app.ready();
 });
