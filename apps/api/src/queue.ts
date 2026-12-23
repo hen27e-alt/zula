@@ -56,9 +56,9 @@ export async function enqueueProductionDispatch(payload: {
   operation: string;
   input: Record<string, unknown>;
   correlationId: string;
-}): Promise<void> {
+}, dispatchKey: string): Promise<void> {
   await jobQueue.add('production-dispatch', payload, {
-    jobId: `production-${payload.jobId}`,
+    jobId: `production-${dispatchKey}`,
     attempts: 3,
     backoff: { type: 'exponential', delay: 2000 },
     removeOnComplete: 1000,
