@@ -39,3 +39,10 @@ Until implemented, these services remain degraded and reject jobs with HTTP 501.
 - [ ] User accounts, roles and audit trail
 - [ ] Backups, restore drills and operational monitoring
 - [ ] End-to-end integration test from NEXUS submission through completed ZOULA output
+
+
+## Quality-first foundation execution
+
+The implementation branch build/zoula-quality-first tracks the detailed Hebrew plan in docs/FOUNDATION_EXECUTION_PLAN_HE.md. Use that document as the current execution source of truth for phases 1–4. Use docs/CLAUDE_HANDOFF.md for current implementation boundaries and the remaining work to hand off.
+
+The Lip-Sync engine is a core product requirement but is intentionally not selected or implemented as a stub pretending to be production-ready. Its benchmark and repository/model evaluation requirements are in docs/LIPSYNC_ENGINE_RESEARCH_BRIEF.md.
