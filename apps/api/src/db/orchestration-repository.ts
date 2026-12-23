@@ -72,7 +72,6 @@ function rowToAttempt(row: Record<string, unknown>): JobAttempt {
     attempt_number: Number(row['attempt_number']),
     status: row['status'] as JobAttempt['status'],
     ...(row['worker_id'] ? { worker_id: row['worker_id'] as string } : {}),
-    ...(row['lease_token'] ? { lease_token: row['lease_token'] as string } : {}),
     lease_epoch: Number(row['lease_epoch']),
     ...(row['lease_expires_at'] ? { lease_expires_at: row['lease_expires_at'] as string } : {}),
     ...(row['heartbeat_at'] ? { heartbeat_at: row['heartbeat_at'] as string } : {}),
@@ -224,10 +223,10 @@ export function claimNextProductionJob(
 
     database.prepare(
       `INSERT INTO job_attempts
-       (id,job_id,attempt_number,status,worker_id,lease_token,lease_epoch,
+       (id,job_id,attempt_number,status,worker_id,lease_token_hash,lease_epoch,
         lease_expires_at,heartbeat_at,created_at)
        VALUES (?,?,?,'claimed',?,?,?,?,?,?)`
-    ).run(attemptId, job.id, attemptNumber, workerId, leaseToken, leaseEpoch,
+    ).run(attemptId, job.id, attemptNumber, workerId, createHash('sha256').update(leaseToken).digest('hex'), leaseEpoch,
       leaseExpiresAt, heartbeatAt, heartbeatAt);
     database.prepare(
       `UPDATE production_jobs SET status = 'claimed', active_attempt_id = ?,
@@ -270,9 +269,9 @@ function activeLease(
     `SELECT a.*, j.project_id, j.workspace_id, j.status AS job_status
      FROM job_attempts a JOIN production_jobs j ON j.id = a.job_id
      WHERE a.id = ? AND a.job_id = ? AND j.active_attempt_id = ?
-       AND a.lease_token = ? AND a.lease_epoch = ?
+       AND a.lease_token_hash = ? AND a.lease_epoch = ?
        AND a.lease_expires_at > ? AND a.status IN ('claimed', 'processing', 'validating')`
-  ).get(attemptId, jobId, attemptId, leaseToken, leaseEpoch, new Date().toISOString());
+  ).get(attemptId, jobId, attemptId, createHash('sha256').update(leaseToken).digest('hex'), leaseEpoch, new Date().toISOString());
 }
 
 export function startProductionAttempt(
@@ -291,8 +290,8 @@ export function startProductionAttempt(
     const now = new Date().toISOString();
     database.prepare(
       `UPDATE job_attempts SET status = 'processing', started_at = ?
-       WHERE id = ? AND lease_token = ? AND lease_epoch = ?`
-    ).run(now, attemptId, leaseToken, leaseEpoch);
+       WHERE id = ? AND lease_token_hash = ? AND lease_epoch = ?`
+    ).run(now, attemptId, createHash('sha256').update(leaseToken).digest('hex'), leaseEpoch);
     database.prepare(
       `UPDATE production_jobs SET status = 'processing', updated_at = ?
        WHERE id = ? AND active_attempt_id = ?`
@@ -318,10 +317,10 @@ export function heartbeatProductionAttempt(
   const now = new Date();
   const result = database.prepare(
     `UPDATE job_attempts SET heartbeat_at = ?, lease_expires_at = ?
-     WHERE id = ? AND job_id = ? AND lease_token = ? AND lease_epoch = ?
+     WHERE id = ? AND job_id = ? AND lease_token_hash = ? AND lease_epoch = ?
        AND lease_expires_at > ? AND status IN ('claimed', 'processing', 'validating')`
   ).run(now.toISOString(), new Date(now.getTime() + leaseDurationMs).toISOString(),
-    attemptId, jobId, leaseToken, leaseEpoch, now.toISOString());
+    attemptId, jobId, createHash('sha256').update(leaseToken).digest('hex'), leaseEpoch, now.toISOString());
   return Number(result.changes) === 1;
 }
 
@@ -356,7 +355,7 @@ export function completeProductionAttempt(
     const now = new Date().toISOString();
     database.prepare(
       `UPDATE job_attempts SET status = 'succeeded', finished_at = ?
-       WHERE id = ? AND lease_token = ? AND lease_epoch = ?`
+       WHERE id = ? AND lease_token_hash = ? AND lease_epoch = ?`
     ).run(now, attemptId, leaseToken, leaseEpoch);
     database.prepare(
       `UPDATE production_jobs SET status = 'completed', output_artifact_ids_json = ?,
@@ -402,7 +401,7 @@ export function failProductionAttempt(
        error_code = ?, safe_error_message = ?
        WHERE id = ? AND lease_token = ? AND lease_epoch = ?`
     ).run(now, failure.failure_class, failure.error_code, failure.safe_error_message,
-      attemptId, leaseToken, leaseEpoch);
+      attemptId, createHash('sha256').update(leaseToken).digest('hex'), leaseEpoch);
     database.prepare(
       'UPDATE production_jobs SET status = ?, updated_at = ? WHERE id = ? AND active_attempt_id = ?'
     ).run(shouldRetry ? 'queued' : 'failed', now, jobId, attemptId);
