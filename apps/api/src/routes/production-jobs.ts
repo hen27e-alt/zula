@@ -7,6 +7,7 @@ import {
   getProductionJobAttempts,
   getProductionJobForUser,
   getProductionJobById,
+  listProductionJobsForUser,
   heartbeatProductionJobAttempt,
   startProductionJobAttempt,
   submitProductionJob,
@@ -18,6 +19,11 @@ const FAILURE_CLASSES = [
 ] as const;
 
 export async function productionJobsRouter(app: FastifyInstance): Promise<void> {
+  app.get('/', async (req, reply) => {
+    if (!req.authPrincipal) return reply.code(401).send({ error: 'Authentication required' });
+    return { jobs: listProductionJobsForUser(req.authPrincipal.user_id) };
+  });
+
   app.post<{ Body: SubmitJobRequest }>('/', {
     schema: {
       body: {
