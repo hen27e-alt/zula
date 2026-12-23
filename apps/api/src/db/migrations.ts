@@ -257,6 +257,31 @@ const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_job_outbox_pending ON job_outbox(status, next_attempt_at, created_at);
       CREATE INDEX idx_job_progress_sequence ON job_progress_events(job_id, sequence);
     `,
+  },,
+
+  {
+    version: 3,
+    name: 'local_identity_and_sessions',
+    sql: `
+      ALTER TABLE users ADD COLUMN password_salt TEXT;
+      ALTER TABLE users ADD COLUMN password_hash TEXT;
+
+      CREATE TABLE auth_sessions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        token_hash TEXT NOT NULL UNIQUE,
+        csrf_hash TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL,
+        last_seen_at TEXT,
+        user_agent TEXT,
+        ip_hash TEXT
+      );
+
+      CREATE INDEX idx_auth_sessions_user_expiry ON auth_sessions(user_id, expires_at);
+      CREATE INDEX idx_auth_sessions_expiry ON auth_sessions(expires_at);
+    `,
   },
 ];
 
