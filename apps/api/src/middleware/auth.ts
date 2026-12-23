@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import './auth-context.js';
+import '../auth-context.js';
 import { getAuthPrincipalByTokenHash, getSessionCsrfHash } from '../db/store.js';
 
 const PUBLIC_PATHS = new Set([
