@@ -157,7 +157,7 @@ const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_artifacts_project_created ON artifacts(project_id, created_at DESC);
       CREATE INDEX idx_approvals_project_created ON approvals(project_id, created_at DESC);
     `,
-  },,
+  },
 
   {
     version: 2,
