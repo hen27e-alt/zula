@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 
 interface Project {
   id: string; title: string; type: string; status: string; language: string;
@@ -27,7 +27,16 @@ interface Shot {
   generation_job_id?: string; frame_url?: string; status: string;
 }
 
-type Tab = 'overview' | 'characters' | 'scenes' | 'scripts' | 'storyboard' | 'generate';
+interface VoiceJob {
+  id: string;
+  status: 'pending' | 'running' | 'done' | 'failed';
+  character_id?: string;
+  text?: string;
+  audio_url?: string;
+  provider?: string;
+}
+
+type Tab = 'overview' | 'characters' | 'scenes' | 'scripts' | 'storyboard' | 'voice' | 'generate';
 
 const inp: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', background: '#111827', color: '#f8fafc',
@@ -48,6 +57,10 @@ export function ProjectDetail() {
   const [scripts, setScripts] = useState<Script[]>([]);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [shots, setShots] = useState<Shot[]>([]);
+  const [voiceJobs, setVoiceJobs] = useState<VoiceJob[]>([]);
+  const [voiceText, setVoiceText] = useState('');
+  const [voiceCharId, setVoiceCharId] = useState('');
+  const [voiceSubmitting, setVoiceSubmitting] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
   const [loading, setLoading] = useState(true);
 
@@ -155,6 +168,7 @@ export function ProjectDetail() {
     { key: 'scenes', label: `סצנות (${scenes.length})` },
     { key: 'storyboard', label: `פריימים (${shots.length})` },
     { key: 'scripts', label: `תסריטים (${scripts.length})` },
+    { key: 'voice', label: 'קול 🎙' },
     { key: 'generate', label: '✦ צור תסריט' },
   ];
 
@@ -309,11 +323,14 @@ export function ProjectDetail() {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
                 <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>{shots.length} shots · {shots.reduce((a, s) => a + (s.duration_seconds ?? 3), 0).toFixed(1)}s total</span>
-                <a
-                  href={`/api/v1/projects/${id}/shots/export/otio`}
-                  download={`${project.title}_timeline.otio`}
-                  style={{ ...btn(false), padding: '0.4rem 0.8rem', fontSize: '0.8rem', textDecoration: 'none' }}
-                >↓ OTIO Timeline</a>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Link to={`/projects/${id}/timeline`} style={{ ...btn(true), padding: '0.4rem 0.8rem', fontSize: '0.8rem', textDecoration: 'none', display: 'inline-block' }}>✂ Timeline Editor</Link>
+                  <a
+                    href={`/api/v1/projects/${id}/shots/export/otio`}
+                    download={`${project.title}_timeline.otio`}
+                    style={{ ...btn(false), padding: '0.4rem 0.8rem', fontSize: '0.8rem', textDecoration: 'none' }}
+                  >↓ OTIO</a>
+                </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
                 {shots.map((s) => (
@@ -355,6 +372,91 @@ export function ProjectDetail() {
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Voice Tab */}
+      {tab === 'voice' && (
+        <div>
+          <div className="card" style={{ marginBottom: '1rem' }}>
+            <div style={{ marginBottom: '1rem', fontWeight: 700, fontFamily: 'Space Grotesk, sans-serif' }}>יצירת קריינות</div>
+            <div style={{ display: 'grid', gap: '0.75rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 4 }}>דמות (אופציונלי)</label>
+                <select value={voiceCharId} onChange={e => setVoiceCharId(e.target.value)}>
+                  <option value="">— ללא דמות —</option>
+                  {characters.map(c => <option key={c.id} value={c.id}>{c.name} ({c.role})</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 4 }}>טקסט לקריינות</label>
+                <textarea
+                  value={voiceText}
+                  onChange={e => setVoiceText(e.target.value)}
+                  rows={4}
+                  placeholder="הכנס טקסט לקריינות..."
+                />
+              </div>
+              <button
+                disabled={!voiceText.trim() || voiceSubmitting}
+                onClick={async () => {
+                  if (!voiceText.trim() || !id) return;
+                  setVoiceSubmitting(true);
+                  try {
+                    const res = await fetch('/api/v1/jobs', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        engine: 'voice',
+                        input: {
+                          task: 'tts',
+                          params: { text: voiceText, language: project?.language ?? 'he' },
+                          context: { project_id: id, character_id: voiceCharId || undefined },
+                        },
+                      }),
+                    });
+                    if (res.ok) {
+                      const job = await res.json() as VoiceJob;
+                      setVoiceJobs(prev => [job, ...prev]);
+                      setVoiceText('');
+                    }
+                  } finally { setVoiceSubmitting(false); }
+                }}
+                style={{ background: voiceSubmitting || !voiceText.trim() ? 'var(--surface2)' : 'var(--accent)', color: voiceSubmitting || !voiceText.trim() ? 'var(--text-muted)' : '#0d0a00', border: 'none', borderRadius: 8, padding: '0.6rem 1.2rem', fontWeight: 700, cursor: voiceSubmitting ? 'not-allowed' : 'pointer', fontSize: '0.875rem', alignSelf: 'flex-start' }}
+              >
+                {voiceSubmitting ? 'שולח...' : '🎙 צור קריינות'}
+              </button>
+            </div>
+          </div>
+
+          {voiceJobs.length > 0 && (
+            <div className="card">
+              <div style={{ fontWeight: 700, fontFamily: 'Space Grotesk, sans-serif', marginBottom: '0.75rem' }}>משימות קריינות</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {voiceJobs.map(job => (
+                  <div key={job.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem', background: 'var(--surface2)', borderRadius: 8 }}>
+                    <div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{job.id.slice(0, 8)}</div>
+                      {job.audio_url && (
+                        <audio controls src={job.audio_url} style={{ marginTop: 4, height: 32 }} />
+                      )}
+                    </div>
+                    <span className={`badge ${job.status === 'done' ? 'badge-green' : job.status === 'failed' ? 'badge-red' : job.status === 'running' ? 'badge-yellow' : 'badge-muted'}`}>
+                      {job.status === 'done' ? 'הושלם' : job.status === 'failed' ? 'נכשל' : job.status === 'running' ? 'פועל' : 'ממתין'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {voiceJobs.length === 0 && (
+            <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-dim)', background: 'var(--surface)', borderRadius: 14, border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: '2rem', marginBottom: 8 }}>🎙</div>
+              <p style={{ fontSize: '0.875rem' }}>אין עדיין משימות קריינות. הזן טקסט למעלה ולחץ על "צור קריינות".</p>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginTop: 6 }}>דורש ElevenLabs API key ב-.env</p>
             </div>
           )}
         </div>

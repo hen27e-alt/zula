@@ -7,6 +7,7 @@ import Studio from './pages/Studio.js';
 import { StoryStudio } from './pages/StoryStudio.js';
 import { Projects } from './pages/Projects.js';
 import { ProjectDetail } from './pages/ProjectDetail.js';
+import { Timeline } from './pages/Timeline.js';
 
 export function App() {
   return (
@@ -28,6 +29,7 @@ export function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
+            <Route path="/projects/:id/timeline" element={<Timeline />} />
             <Route path="/story" element={<StoryStudio />} />
             <Route path="/studio" element={<Studio />} />
             <Route path="/jobs" element={<Jobs />} />
