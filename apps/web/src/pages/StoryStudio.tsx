@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 type CreativeTask = 'story' | 'logline' | 'synopsis' | 'treatment' | 'outline' | 'beat_sheet' | 'series_bible' | 'screenplay' | 'scene' | 'character' | 'dialogue';
@@ -6,7 +6,21 @@ type CreativeTask = 'story' | 'logline' | 'synopsis' | 'treatment' | 'outline' |
 interface ZulaJob {
   id: string;
   status: 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
-  output?: { content?: string; text?: string; provider?: string; model?: string };
+  output?: { content?: string; text?: string; provider?: string; model?: string; structured?: Record<string, unknown> };
+}
+
+interface CreativeProject {
+  id: string;
+  workspace_id: string;
+  title: string;
+  kind: string;
+}
+
+type ProjectKind = 'film' | 'series' | 'short_film' | 'commercial' | 'brand_video' | 'music_video' | 'youtube' | 'documentary' | 'social_campaign' | 'motion_graphics' | 'other';
+
+interface AuthContext {
+  workspace_memberships: Array<{ workspace_id: string; workspace_name: string; role: string }>;
+}
   error?: string;
 }
 
@@ -39,9 +53,70 @@ export function StoryStudio() {
   const [status, setStatus] = useState('');
   const [result, setResult] = useState('');
   const [provider, setProvider] = useState('');
+  const [projects, setProjects] = useState<CreativeProject[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const [workspaceId, setWorkspaceId] = useState('');
+  const [newProjectTitle, setNewProjectTitle] = useState('');
+  const [newProjectKind, setNewProjectKind] = useState<ProjectKind>('series');
+  const [projectBusy, setProjectBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadProjectContext() {
+      try {
+        const [projectResponse, meResponse] = await Promise.all([
+          apiFetch('/api/v1/projects'),
+          apiFetch('/api/v1/auth/me'),
+        ]);
+        if (!projectResponse.ok || !meResponse.ok) throw new Error('לא ניתן לטעון את הפרויקטים');
+        const projectBody = await projectResponse.json() as { projects: CreativeProject[] };
+        const me = await meResponse.json() as AuthContext;
+        if (!active) return;
+        const available = projectBody.projects ?? [];
+        setProjects(available);
+        setSelectedProjectId(available[0]?.id ?? '');
+        setWorkspaceId(me.workspace_memberships?.[0]?.workspace_id ?? '');
+      } catch {
+        if (active) setStatus('יש להתחבר ולוודא שסביבת העבודה הוקמה לפני יצירה.');
+      }
+    }
+    void loadProjectContext();
+    return () => { active = false; };
+  }, []);
+
+  async function createProject() {
+    if (!newProjectTitle.trim() || !workspaceId || projectBusy) return;
+    setProjectBusy(true);
+    setStatus('יוצר פרויקט...');
+    try {
+      const response = await apiFetch('/api/v1/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workspace_id: workspaceId,
+          title: newProjectTitle.trim(),
+          kind: newProjectKind,
+          primary_language: language === 'Hebrew' ? 'he' : 'en',
+          languages: [language === 'Hebrew' ? 'he' : 'en'],
+        }),
+      });
+      if (!response.ok) throw new Error((await response.text()).slice(0, 300) || 'לא ניתן ליצור פרויקט');
+      const project = await response.json() as CreativeProject;
+      setProjects(previous => [project, ...previous]);
+      setSelectedProjectId(project.id);
+      setNewProjectTitle('');
+      setStatus('הפרויקט נוצר ונבחר.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      setProjectBusy(false);
+    }
+  }
 
   async function generate() {
     if (brief.trim().length < 3 || working) return;
+    if (!selectedProjectId) { setStatus('בחר פרויקט או צור פרויקט חדש לפני היצירה.'); return; }
+    const projectId = selectedProjectId;
     setWorking(true);
     setResult('');
     setProvider('');
@@ -68,7 +143,32 @@ export function StoryStudio() {
         if (job.status === 'done') {
           setResult(job.output?.content ?? job.output?.text ?? 'המשימה הסתיימה ללא טקסט פלט.');
           setProvider([job.output?.provider, job.output?.model].filter(Boolean).join(' · '));
-          setStatus('היצירה הושלמה');
+          if (job.output?.structured) {
+            const documentKind: Record<CreativeTask, string> = {
+              story: 'synopsis', logline: 'logline', synopsis: 'synopsis', treatment: 'treatment',
+              outline: 'outline', beat_sheet: 'beat_sheet', series_bible: 'series_bible',
+              screenplay: 'screenplay', scene: 'scene', character: 'character_bible', dialogue: 'dialogue',
+            };
+            const structuredTitle = typeof job.output.structured['title'] === 'string'
+              ? job.output.structured['title']
+              : TASKS.find(item => item.value === task)?.label ?? 'מסמך יצירתי';
+            const saveResponse = await apiFetch(`/api/v1/projects/${encodeURIComponent(projectId)}/documents`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                kind: documentKind[task],
+                title: structuredTitle,
+                language: language === 'Hebrew' ? 'he' : 'en',
+                content: job.output.structured,
+                content_text: job.output.content ?? job.output.text ?? '',
+                source: 'ai',
+              }),
+            });
+            if (!saveResponse.ok) throw new Error('היצירה הושלמה, אך שמירת המסמך בפרויקט נכשלה.');
+            setStatus('היצירה הושלמה ונשמרה בפרויקט כגרסה ראשונה.');
+          } else {
+            setStatus('היצירה הושלמה, אך הפלט לא כלל מסמך מובנה לשמירה.');
+          }
           return;
         }
         if (job.status === 'failed') throw new Error(job.error ?? 'היצירה נכשלה');
@@ -90,6 +190,24 @@ export function StoryStudio() {
         <h1 style={{ margin: '0.4rem 0', fontSize: '1.8rem', color: '#f8fafc' }}>חדר הכותבים</h1>
         <p style={{ margin: 0, color: '#94a3b8' }}>פיתוח רעיונות, עלילות, דמויות, מסמכי סדרה, תסריטים וסצנות בעברית ובאנגלית.</p>
       </header>
+
+      <div style={{ background: '#111827', border: '1px solid #29364d', borderRadius: 14, padding: '1rem', marginBottom: '1rem' }}>
+        <label style={{ display: 'block', color: '#cbd5e1', marginBottom: 8 }}>פרויקט פעיל — כל תוצר מובנה יישמר כאן</label>
+        <select value={selectedProjectId} onChange={e => setSelectedProjectId(e.target.value)} style={{ ...inputStyle, marginBottom: 12 }}>
+          <option value="">בחר פרויקט...</option>
+          {projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}
+        </select>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 180px auto', gap: 10 }}>
+          <input value={newProjectTitle} onChange={e => setNewProjectTitle(e.target.value)} placeholder="שם פרויקט חדש" style={inputStyle} />
+          <select value={newProjectKind} onChange={e => setNewProjectKind(e.target.value as ProjectKind)} style={inputStyle}>
+            <option value="series">סדרה</option><option value="film">סרט</option><option value="short_film">סרט קצר</option>
+            <option value="commercial">פרסומת</option><option value="music_video">קליפ</option><option value="youtube">YouTube</option>
+            <option value="social_campaign">קמפיין חברתי</option><option value="motion_graphics">Motion Graphics</option>
+          </select>
+          <button onClick={() => void createProject()} disabled={projectBusy || !newProjectTitle.trim() || !workspaceId} style={{ border: 0, borderRadius: 9, padding: '0 14px', background: '#334155', color: '#f8fafc', cursor: 'pointer', fontWeight: 700 }}>צור פרויקט</button>
+        </div>
+        {!workspaceId && <p style={{ color: '#fca5a5', marginBottom: 0 }}>לא נמצאה סביבת עבודה פעילה בחשבון.</p>}
+      </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.1fr) minmax(280px, 0.9fr)', gap: '1rem' }}>
         <div style={{ background: '#172033', border: '1px solid #29364d', borderRadius: 16, padding: '1.25rem' }}>
