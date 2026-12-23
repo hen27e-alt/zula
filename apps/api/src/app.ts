@@ -15,6 +15,12 @@ import { closeQueue } from './queue.js';
 import { closeDb } from './db/store.js';
 
 export async function buildApp() {
+  if (process.env['NODE_ENV'] === 'production') {
+    for (const name of ['ZULA_API_SECRET', 'ZULA_WORKER_SECRET']) {
+      const value = process.env[name] ?? '';
+      if (value.length < 32) throw new Error(`${name} must contain at least 32 characters in production`);
+    }
+  }
   const app = Fastify({ logger: false });
 
   await app.register(cors, { origin: false });
