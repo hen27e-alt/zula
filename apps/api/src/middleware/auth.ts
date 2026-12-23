@@ -13,7 +13,7 @@ export async function authMiddleware(req: FastifyRequest, reply: FastifyReply): 
   const path = req.url.split('?')[0] ?? req.url;
   if (PUBLIC_PATHS.has(path)) return;
 
-  const isWorkerCallback = /^\\/api\\/v1\\/jobs\\/[^/]+\\/status$/.test(path);
+  const isWorkerCallback = /^\/api\/v1\/jobs\/[^/]+\/status$/.test(path);
   const acceptedSecrets = (isWorkerCallback
     ? [process.env['ZULA_WORKER_SECRET']]
     : [process.env['ZULA_API_SECRET'], process.env['NEXUS_ENGINE_SECRET_ZOULA']]
