@@ -47,6 +47,7 @@ export interface ProductionJob {
   status: ProductionJobStatus;
   input: Record<string, unknown>;
   output_artifact_ids: Id[];
+  result?: Record<string, unknown>;
   active_attempt_id?: Id;
   attempt_count: number;
   idempotency_key?: string;
