@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   listCreativeProjectsForUser: vi.fn(),
   getCreativeProjectForUser: vi.fn(),
   createCreativeDocument: vi.fn(),
+  createCreativeDocumentVersion: vi.fn(),
+  listCreativeDocumentVersions: vi.fn(),
   listCreativeDocumentsForUser: vi.fn(),
 }));
 
@@ -24,6 +26,8 @@ vi.mock('../db/store.js', () => ({
   listCreativeProjectsForUser: mocks.listCreativeProjectsForUser,
   getCreativeProjectForUser: mocks.getCreativeProjectForUser,
   createCreativeDocument: mocks.createCreativeDocument,
+  createCreativeDocumentVersion: mocks.createCreativeDocumentVersion,
+  listCreativeDocumentVersions: mocks.listCreativeDocumentVersions,
   listCreativeDocumentsForUser: mocks.listCreativeDocumentsForUser,
 }));
 
@@ -58,6 +62,8 @@ beforeEach(() => {
   mocks.listCreativeProjectsForUser.mockReset();
   mocks.getCreativeProjectForUser.mockReset();
   mocks.createCreativeDocument.mockReset();
+  mocks.createCreativeDocumentVersion.mockReset();
+  mocks.listCreativeDocumentVersions.mockReset();
   mocks.listCreativeDocumentsForUser.mockReset();
 });
 
@@ -126,6 +132,33 @@ describe('authenticated creative project APIs', () => {
       'project-1',
       'user-1',
       expect.objectContaining({ kind: 'logline' }),
+    );
+  });
+
+  it('appends an immutable creative document revision', async () => {
+    mocks.createCreativeDocumentVersion.mockReturnValue({
+      id: 'version-2',
+      document_id: 'doc-1',
+      version: 2,
+      content: { logline: 'A revised logline' },
+    });
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/projects/project-1/documents/doc-1/versions',
+      headers: sessionHeaders,
+      payload: {
+        content: { logline: 'A revised logline' },
+        content_text: 'A revised logline',
+        source: 'ai',
+      },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json().version).toBe(2);
+    expect(mocks.createCreativeDocumentVersion).toHaveBeenCalledWith(
+      'project-1',
+      'doc-1',
+      'user-1',
+      expect.objectContaining({ source: 'ai' }),
     );
   });
 
