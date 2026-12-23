@@ -610,7 +610,7 @@ export function createCreativeDocument(
        (id,project_id,kind,title,language,current_version_id,created_by,created_at,updated_at)
        VALUES (?,?,?,?,?,?,?,?,?)`
     ).run(document.id, document.project_id, document.kind, document.title, document.language,
-      document.current_version_id, document.created_by, document.created_at, document.updated_at);
+      document.current_version_id ?? null, document.created_by, document.created_at, document.updated_at);
     database.prepare(
       `INSERT INTO creative_document_versions
        (id,document_id,version,content_json,content_text,source,created_by,created_at)
