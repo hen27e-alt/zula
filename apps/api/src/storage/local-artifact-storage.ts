@@ -48,7 +48,7 @@ export class LocalArtifactStorage {
     const parent = dirname(target);
     if (createParent) await mkdir(parent, { recursive: true, mode: 0o700 });
     const parentReal = await realpath(parent).catch(() => null);
-    if (!parentReal) throw new Error('STORAGE_PARENT_NOT_FOUND');
+    if (!parentReal) return target;
     const relativeParent = relative(this.rootRealPath!, parentReal);
     if (relativeParent === '..' || relativeParent.startsWith(`..${sep}`) || isAbsolute(relativeParent)) {
       throw new Error('STORAGE_PATH_ESCAPE');
