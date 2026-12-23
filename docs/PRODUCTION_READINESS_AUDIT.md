@@ -80,3 +80,12 @@ The NEXUS registry entry is prepared as `planned` / `unconfigured`. It must not 
 ## Release boundary
 
 No deployment has been performed from GitHub. No provider secret, ComfyUI secret, Firebase credential, or NEXUS shared secret is committed. No production NEXUS engine has been activated by this branch.
+
+
+## Follow-up implementation status — build/zoula-quality-first
+
+The original audit above is a snapshot of the earlier repository state. The quality-first foundation branch adds a local owner/session authentication flow, workspace-scoped project and creative-document APIs, immutable document versions, a path-safe local artifact storage provider, a separate durable production-job path with outbox dispatch and leased worker attempts, and structured Story Engine documents with continuity/story review.
+
+The branch also adds a real SQLite integration check to CI. This proves the SQLite identity/project/document/job foundation against an actual in-memory SQLite database; it does not prove live external provider, ComfyUI, GPU, Lip-Sync or client-facing multi-user readiness.
+
+Remaining production blockers are documented in docs/SECURITY.md and docs/CLAUDE_HANDOFF.md. In particular: media artifact upload/registration is not complete, Voice/Lip-Sync/Editing/Quality remain stubs, legacy Studio records are not fully workspace-scoped, and local provider/GPU E2E validation remains outstanding.
