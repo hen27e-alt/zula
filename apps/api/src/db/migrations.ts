@@ -299,6 +299,14 @@ const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE production_jobs ADD COLUMN result_json TEXT;
     `,
   },
+
+  {
+    version: 6,
+    name: 'hash_worker_lease_tokens',
+    sql: `
+      ALTER TABLE job_attempts ADD COLUMN lease_token_hash TEXT;
+    `,
+  },
 ];
 
 export function runMigrations(database: DatabaseSync): void {
