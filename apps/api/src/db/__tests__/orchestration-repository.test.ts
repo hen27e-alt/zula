@@ -90,6 +90,11 @@ describe('durable production job orchestration', () => {
     const claimed = claimNextProductionJob(database, 'worker-1', 30000);
     expect(claimed?.job.id).toBe(created.job.id);
     expect(claimed?.attempt.attempt_number).toBe(1);
+    const storedLease = database.prepare(
+      'SELECT lease_token, lease_token_hash FROM job_attempts WHERE id = ?'
+    ).get(claimed!.attempt.id);
+    expect(storedLease.lease_token).toBeNull();
+    expect(storedLease.lease_token_hash).not.toBe(claimed!.lease_token);
     expect(startProductionAttempt(
       database, created.job.id, claimed!.attempt.id, claimed!.lease_token, claimed!.attempt.lease_epoch,
     )).toBe(true);
