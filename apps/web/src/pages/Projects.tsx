@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { FolderOpen, Plus, Trash2, Film, Tv, ChevronLeft, Calendar } from 'lucide-react';
 import type { Project, CreateProjectRequest } from '@zula/contracts';
+
+const TYPE_LABEL: Record<string, string> = { music_video: 'קליפ מוזיקלי', series: 'סדרה', short_film: 'סרט קצר', social: 'תוכן סושיאל' };
 
 const STATUS_BADGE: Record<string, string> = {
   development: 'badge-blue',
@@ -20,6 +22,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function Projects() {
+  const [searchParams] = useSearchParams();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [creating, setCreating] = useState(false);
@@ -36,6 +39,16 @@ export function Projects() {
   }
 
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    const intent = searchParams.get('intent');
+    const createType = searchParams.get('create');
+    if (intent || createType) {
+      setShowForm(true);
+      if (intent) setForm(f => ({ ...f, title: intent.slice(0, 60), logline: intent }));
+      if (createType) setForm(f => ({ ...f, title: TYPE_LABEL[createType] ?? createType }));
+    }
+  }, [searchParams]);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();

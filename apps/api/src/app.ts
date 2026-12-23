@@ -10,6 +10,7 @@ import { nexusAdapterRouter } from './routes/nexus-adapter.js';
 import { projectsRouter } from './routes/projects.js';
 import { shotsRouter } from './routes/shots.js';
 import { workflowsRouter } from './routes/workflows.js';
+import { intentRoutes } from './routes/intent.js';
 import { closeQueue } from './queue.js';
 import { closeDb } from './db/store.js';
 
@@ -42,6 +43,7 @@ export async function buildApp() {
   await app.register(projectsRouter, { prefix: '/api/v1' });
   await app.register(shotsRouter, { prefix: '/api/v1' });
   await app.register(workflowsRouter, { prefix: '/api/v1/workflows' });
+  await app.register(intentRoutes);
 
   return app;
 }
