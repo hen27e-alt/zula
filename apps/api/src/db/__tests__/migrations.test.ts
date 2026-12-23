@@ -49,7 +49,7 @@ describe('creative domain migrations', () => {
     runMigrations(database);
 
     const rows = database.prepare('SELECT version FROM schema_migrations').all();
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
   });
 
   it('enforces workspace membership uniqueness and foreign keys', () => {
