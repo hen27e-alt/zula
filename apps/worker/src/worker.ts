@@ -160,8 +160,11 @@ async function processProductionDispatch(data: {
       lease_epoch: leaseEpoch,
       lease_duration_ms: 60_000,
     }).then(response => {
-      if (!response.ok) leaseLost = true;
-    }).catch(() => { leaseLost = true; });
+      if (response.status === 409) leaseLost = true;
+      else if (!response.ok) console.warn('[worker] transient lease heartbeat response:', response.status);
+    }).catch(error => {
+      console.warn('[worker] lease heartbeat request failed; next heartbeat will retry:', error);
+    });
   }, 15_000);
 
   try {
