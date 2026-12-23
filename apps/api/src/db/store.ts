@@ -318,3 +318,143 @@ export function listAssets(campaign_id?: string): StudioAsset[] {
 export function deleteAsset(id: string): boolean {
   return ((db().prepare('DELETE FROM assets WHERE id=?').run(id)) as { changes: number }).changes > 0;
 }
+
+
+// ---- Local identity and sessions ------------------------------------
+
+export interface LocalUserCredentials {
+  id: string;
+  email: string;
+  display_name: string;
+  password_salt: string;
+  password_hash: string;
+}
+
+export interface AuthPrincipal {
+  user_id: string;
+  email: string;
+  display_name: string;
+  session_id: string;
+  workspace_memberships: Array<{ workspace_id: string; workspace_name: string; role: string }>;
+}
+
+export function countUsers(): number {
+  const row = db().prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number };
+  return Number(row.count);
+}
+
+export function createLocalOwner(input: LocalUserCredentials, workspaceName: string): AuthPrincipal {
+  const database = db();
+  const now = new Date().toISOString();
+  const workspaceId = uuidv4();
+  const membershipId = uuidv4();
+
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const count = database.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number };
+    if (Number(count.count) > 0) throw new Error('OWNER_ALREADY_INITIALIZED');
+
+    database.prepare(
+      `INSERT INTO users
+       (id,email,display_name,email_verified,auth_provider,auth_subject,password_salt,password_hash,created_at,updated_at)
+       VALUES (?,?,?,0,'local',?,?,?,?,?)`
+    ).run(input.id, input.email.toLowerCase(), input.display_name, input.email.toLowerCase(),
+      input.password_salt, input.password_hash, now, now);
+
+    database.prepare(
+      'INSERT INTO workspaces (id,name,slug,status,created_by,created_at,updated_at) VALUES (?,?,?,\'active\',?,?,?)'
+    ).run(workspaceId, workspaceName, `owner-${input.id.slice(0, 8)}`, input.id, now, now);
+
+    database.prepare(
+      'INSERT INTO workspace_memberships (id,workspace_id,user_id,role,status,created_at,updated_at) VALUES (?,?,?,\'owner\',\'active\',?,?)'
+    ).run(membershipId, workspaceId, input.id, now, now);
+
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+
+  return {
+    user_id: input.id,
+    email: input.email.toLowerCase(),
+    display_name: input.display_name,
+    session_id: '',
+    workspace_memberships: [{ workspace_id: workspaceId, workspace_name: workspaceName, role: 'owner' }],
+  };
+}
+
+export function findLocalUserByEmail(email: string): (LocalUserCredentials & { email_verified: boolean }) | null {
+  const row = db().prepare(
+    `SELECT id,email,display_name,password_salt,password_hash,email_verified
+     FROM users WHERE email = ? COLLATE NOCASE AND auth_provider = 'local'`
+  ).get(email.trim().toLowerCase()) as Record<string, unknown> | undefined;
+  if (!row || typeof row['password_salt'] !== 'string' || typeof row['password_hash'] !== 'string') return null;
+  return {
+    id: row['id'] as string,
+    email: row['email'] as string,
+    display_name: row['display_name'] as string,
+    password_salt: row['password_salt'],
+    password_hash: row['password_hash'],
+    email_verified: Number(row['email_verified']) === 1,
+  };
+}
+
+export function createAuthSession(input: {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  csrf_hash: string;
+  expires_at: string;
+  user_agent?: string;
+}): void {
+  db().prepare(
+    `INSERT INTO auth_sessions
+     (id,user_id,token_hash,csrf_hash,expires_at,created_at,user_agent)
+     VALUES (?,?,?,?,?,?,?)`
+  ).run(input.id, input.user_id, input.token_hash, input.csrf_hash,
+    input.expires_at, new Date().toISOString(), input.user_agent ?? null);
+}
+
+export function getAuthPrincipalByTokenHash(tokenHash: string): AuthPrincipal | null {
+  const row = db().prepare(
+    `SELECT s.id AS session_id, u.id AS user_id, u.email, u.display_name
+     FROM auth_sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?`
+  ).get(tokenHash, new Date().toISOString()) as Record<string, unknown> | undefined;
+  if (!row) return null;
+
+  const memberships = db().prepare(
+    `SELECT m.workspace_id, w.name AS workspace_name, m.role
+     FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id
+     WHERE m.user_id = ? AND m.status = 'active' AND w.status = 'active'
+     ORDER BY w.name`
+  ).all(row['user_id']) as Array<Record<string, unknown>>;
+
+  db().prepare('UPDATE auth_sessions SET last_seen_at = ? WHERE id = ?')
+    .run(new Date().toISOString(), row['session_id']);
+
+  return {
+    user_id: row['user_id'] as string,
+    email: row['email'] as string,
+    display_name: row['display_name'] as string,
+    session_id: row['session_id'] as string,
+    workspace_memberships: memberships.map((item) => ({
+      workspace_id: item['workspace_id'] as string,
+      workspace_name: item['workspace_name'] as string,
+      role: item['role'] as string,
+    })),
+  };
+}
+
+export function getSessionCsrfHash(sessionId: string): string | null {
+  const row = db().prepare(
+    'SELECT csrf_hash FROM auth_sessions WHERE id = ? AND revoked_at IS NULL AND expires_at > ?'
+  ).get(sessionId, new Date().toISOString()) as { csrf_hash: string } | undefined;
+  return row?.csrf_hash ?? null;
+}
+
+export function revokeAuthSession(sessionId: string): void {
+  db().prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
+    .run(new Date().toISOString(), sessionId);
+}
