@@ -27,6 +27,7 @@ services:
       - ZULA_DB_PATH=/data/zula.db
       - ZULA_API_SECRET=${ZULA_API_SECRET:?Set ZULA_API_SECRET in .env}
       - ZULA_WORKER_SECRET=${ZULA_WORKER_SECRET:?Set ZULA_WORKER_SECRET in .env}
+      - ZULA_BOOTSTRAP_TOKEN=${ZULA_BOOTSTRAP_TOKEN:-}
       - NEXUS_ENGINE_SECRET_ZOULA=${NEXUS_ENGINE_SECRET_ZOULA:-}
       - ZULA_UI_ORIGINS=http://localhost:5200,http://127.0.0.1:5200
       - STORY_ENGINE_URL=http://story-engine:8000
